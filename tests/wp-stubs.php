@@ -119,3 +119,34 @@ if (! function_exists('is_ssl')) {
         return ! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
     }
 }
+
+if (! class_exists('WP_REST_Response')) {
+    /**
+     * Just enough of core's response object for units that build one: the
+     * payload and the status code, both readable back.
+     */
+    class WP_REST_Response
+    {
+        /** @var mixed */
+        private $data;
+
+        /** @var int */
+        private $status;
+
+        public function __construct($data = null, int $status = 200)
+        {
+            $this->data = $data;
+            $this->status = $status;
+        }
+
+        public function get_data()
+        {
+            return $this->data;
+        }
+
+        public function get_status(): int
+        {
+            return $this->status;
+        }
+    }
+}

@@ -71,6 +71,17 @@ class Plugin
             true
         );
 
+        // Feedback hydration needs the endpoint's URL, and the REST root is
+        // not something the client can assume (plain permalinks route it
+        // through ?rest_route=). Printed once per page rather than per form.
+        wp_add_inline_script(
+            'oriel',
+            'window.orielSettings = ' . wp_json_encode([
+                'feedbackUrl' => rest_url('oriel/v1' . FeedbackEndpoint::ROUTE),
+            ]) . ';',
+            'before'
+        );
+
         add_shortcode('oriel_form', [$this, 'shortcode']);
         add_action('template_redirect', [$this, 'handleSubmission']);
 
@@ -87,6 +98,13 @@ class Plugin
         register_rest_route('oriel/v1', '/submit', [
             'methods'             => 'POST',
             'callback'            => [$this, 'handleRestSubmission'],
+            'permission_callback' => '__return_true',
+        ]);
+
+        // POST only, and open like /submit — see FeedbackEndpoint for why both.
+        register_rest_route('oriel/v1', FeedbackEndpoint::ROUTE, [
+            'methods'             => 'POST',
+            'callback'            => [$this, 'handleFeedbackRequest'],
             'permission_callback' => '__return_true',
         ]);
     }
@@ -159,6 +177,21 @@ class Plugin
         $result = $processor->run();
 
         return $result->restResponse;
+    }
+
+    /**
+     * Serve non-AJAX feedback the client came back for.
+     *
+     * @param \WP_REST_Request $request
+     * @return \WP_REST_Response
+     */
+    public function handleFeedbackRequest(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $endpoint = new FeedbackEndpoint($this->registry, $this->errorState);
+
+        return $endpoint->respond(
+            sanitize_text_field($request->get_param('oriel_form_id') ?? '')
+        );
     }
 
     /**

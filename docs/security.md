@@ -39,6 +39,35 @@ expires, so on hosts that bypass the cache for requests carrying unknown cookies
 that visitor's own next few page views may miss cache. Nothing shared is
 affected, and it clears itself within 5 minutes.
 
+### The feedback hydration endpoint
+
+Where the cache key excludes the query string, PHP never runs on the redirect
+back and the client recovers the feedback itself from
+`POST /wp-json/oriel/v1/feedback` — see
+[Feedback hydration](submissions.md#feedback-hydration) and
+[ADR-0009](adr/0009-client-side-feedback-hydration.md).
+
+The route is open (`permission_callback` is `__return_true`), for the same
+reason `/submit` is: authentication would break anonymous visitors, who are the
+ones behind the cache. **The per-visitor state key is the capability** — the
+`oriel_state` cookie token, or the user ID for logged-in visitors. Without one,
+the endpoint returns empty feedback and the client renders nothing. Its response
+is `no-store`, so nothing between the visitor and PHP may keep a copy of one
+visitor's errors and values.
+
+Cross-site requests reach no further than an anonymous one: the endpoint reads
+state through the caller's own cookie, and a logged-in read additionally needs
+the `wp_rest` nonce WordPress requires for cookie-authenticated REST — without
+it core treats the request as logged out.
+
+The one thing the endpoint hands out unconditionally is the form's configured
+confirmation message, which is public text the form prints on any successful
+submission.
+
+**No-JS limit.** Behind a query-insensitive cache, a visitor without JavaScript
+gets no feedback at all — the submission still completes, but the page they land
+on is the cached bare form. Accepted in ADR-0009.
+
 ### Security Hooks
 
 | Filter                               | Description                                            | Default                                                    |

@@ -3,7 +3,11 @@ import {
   expect,
   type APIRequestContext,
   type APIResponse,
+  type Browser,
+  type BrowserContext,
+  type Page,
   type PlaywrightWorkerArgs,
+  type Response,
 } from '@playwright/test';
 import {
   CACHED_PORT,
@@ -22,13 +26,16 @@ import {
 } from '../support/cache';
 
 /**
- * Issue #7 probe: full-page caching on a host whose cache key ignores the
- * query string and that does not bypass on one either.
+ * Full-page caching on a host whose cache key ignores the query string and
+ * that does not bypass on one either (issue #7).
  *
  * Non-AJAX feedback is addressed entirely by query arg — `?oriel-errors` and
- * `?oriel-submitted`. Such a host answers both from the stored copy of the
- * bare page, PHP never runs, and the feedback UI is lost. These specs pin what
- * actually happens; they deliberately contain no fix.
+ * `?oriel-submitted`. Such a host answers both from its stored copy of the
+ * bare page, so PHP never runs and the server render produces nothing. What
+ * the visitor sees instead is feedback hydration: the browser's URL still
+ * carries the query arg, and the bundled JS fetches the feedback and renders
+ * it (issue #8, ADR-0009). These specs pin that recovery — and the cache
+ * mechanics underneath it, which the fix deliberately does not change.
  *
  * Serial: the poisoning spec flushes this vhost's cache to get a cold key, and
  * a sibling warming it concurrently would defeat that. Only this file talks to
@@ -39,6 +46,18 @@ test.describe.configure({ mode: 'serial' });
 const KITCHEN_SINK_CONFIRMATION =
   'Thanks — your kitchen_sink submission was received.';
 const KITCHEN_SINK_URL = `${QUERY_INSENSITIVE_URL}/kitchen-sink/`;
+
+/** The `toggle` fixture form — rendered collapsed behind a toggle button. */
+const TOGGLE_FORM = 'form#oriel-form-toggle';
+const TOGGLE_CONFIRMATION = 'Thanks — your toggle submission was received.';
+
+const FORM = 'form#oriel-form-kitchen_sink';
+const NAME_INPUT = 'input[name="oriel[name]"]';
+const EMAIL_INPUT = 'input[name="oriel[email]"]';
+const EMAIL_ERROR = '.oriel-field__error[data-error-for="oriel_email"]';
+
+/** The hydration endpoint, as it appears in a request URL. */
+const FEEDBACK_ROUTE = '/oriel/v1/feedback';
 
 /**
  * POST kitchen_sink to the query-insensitive vhost and stop at the 302, so the
@@ -68,6 +87,49 @@ function queryInsensitiveContext(
   playwright: PlaywrightWorkerArgs['playwright'],
 ): Promise<APIRequestContext> {
   return playwright.request.newContext({ baseURL: QUERY_INSENSITIVE_URL });
+}
+
+/**
+ * A real browser sitting on the kitchen sink form, with the bare page warmed
+ * first so the post-submit redirect is guaranteed to land on a cache HIT.
+ *
+ * Hydration is client-side, so these specs need a browser rather than the
+ * request contexts the cache-mechanics specs use.
+ */
+async function openWarmKitchenSink(
+  browser: Browser,
+): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({ baseURL: QUERY_INSENSITIVE_URL });
+
+  expect(cacheStatus(await warmUntilHit(context.request, KITCHEN_SINK_URL))).toBe(
+    'HIT',
+  );
+
+  const page = await context.newPage();
+  await page.goto('/kitchen-sink/');
+
+  return { context, page };
+}
+
+/**
+ * Submit a form and hand back the document response for the redirect target
+ * named by `queryArg` — the response whose cache status is the whole point.
+ */
+async function submitAndCaptureRedirect(
+  page: Page,
+  form: string,
+  queryArg: string,
+): Promise<Response> {
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (candidate) =>
+        candidate.url().includes(queryArg) &&
+        candidate.request().resourceType() === 'document',
+    ),
+    page.click(`${form} [type="submit"]`),
+  ]);
+
+  return response;
 }
 
 test.describe('full-page caching — query-insensitive cache key', () => {
@@ -158,96 +220,158 @@ test.describe('full-page caching — query-insensitive cache key', () => {
   });
 
   /**
-   * Today's mechanics, kept out of the two test.fail() specs below on purpose.
+   * The mechanics the two feedback specs below rest on, kept out of them on
+   * purpose so that what changed and what didn't stay separable.
    *
-   * Assertions that pin the *broken* behaviour cannot live inside a test.fail()
-   * — a fix that changed them would keep the test failing, test.fail() would
-   * keep reporting green, and the "this now passes, drop the annotation"
-   * signal would be lost. This spec is the one that must be revisited when the
-   * fix lands; the two below must simply start passing.
+   * The cache half is unchanged by the fix — the redirect target is still a
+   * HIT and PHP still never runs for it. What changed is where the feedback
+   * comes from: an out-of-band POST that nothing caches, which consumes the
+   * state the pre-fix behaviour left sitting there until it expired.
    */
-  test('the redirect target is answered from cache, leaving the state unread', async ({
-    playwright,
+  test('the cached redirect target is hydrated over the feedback endpoint', async ({
+    browser,
   }) => {
-    const marker = uniqueMarker('qi-state-unread');
-    const api = await queryInsensitiveContext(playwright);
+    const marker = uniqueMarker('qi-hydration');
+    const { context, page } = await openWarmKitchenSink(browser);
 
-    expect(cacheStatus(await warmUntilHit(api, '/kitchen-sink/'))).toBe('HIT');
+    await page.fill(NAME_INPUT, marker);
 
-    // PHP does run for the POST — it stores the state and hands back a cookie.
-    const redirect = await postKitchenSink(api, { name: marker, email: '' });
-    expect(redirect.status()).toBe(302);
-    expect(
-      setCookieHeaders(redirect).some((cookie) =>
-        cookie.startsWith(`${STATE_COOKIE}=`),
+    const [redirect, feedback] = await Promise.all([
+      page.waitForResponse(
+        (candidate) =>
+          candidate.url().includes('oriel-errors=kitchen_sink') &&
+          candidate.request().resourceType() === 'document',
       ),
-      'the 302 carries the state cookie',
-    ).toBe(true);
+      page.waitForResponse((candidate) =>
+        candidate.url().includes(FEEDBACK_ROUTE),
+      ),
+      page.click(`${FORM} [type="submit"]`),
+    ]);
 
-    // Validation failed, so nothing is stored — the pipeline halted correctly.
+    // The document is still the stored copy of the bare page: PHP did not run
+    // for it, and it carries none of the visitor's submission.
+    expect(cacheStatus(redirect)).toBe('HIT');
+    expect(await redirect.text()).not.toContain(marker);
+
+    // So the feedback arrives out of band, over a method no cache stores, in a
+    // response no cache may store either.
+    expect(feedback.request().method()).toBe('POST');
+    expect((await feedback.allHeaders())['cache-control']).toContain('no-store');
+
+    await expect(page.locator(EMAIL_ERROR)).toHaveText('Email is required.');
+
+    // Validation failed, so nothing was stored — the pipeline halted correctly.
     expect(findSubmissionMeta('_oriel_name', marker)).toBeNull();
 
-    // The cached bare page answers, so nothing clears the state cookie: the
-    // token and its transient just expire on ErrorState::TTL, unread.
-    const errorPage = await api.get(redirect.headers()['location']);
-    expect(cacheStatus(errorPage)).toBe('HIT');
-    expect(setCookieHeaders(errorPage)).toEqual([]);
+    // Read once, whoever reads it: hydration consumed the transient and
+    // expired the token, so the state is gone rather than left to time out.
+    expect((await context.cookies()).map((cookie) => cookie.name)).not.toContain(
+      STATE_COOKIE,
+    );
 
-    await api.dispose();
+    await page.reload();
+
+    await expect(page.locator(NAME_INPUT)).toHaveValue('');
+    await expect(page.locator(EMAIL_ERROR)).toHaveText('');
+    await expect(page.locator('.oriel-form__message--error')).toHaveCount(0);
+
+    await context.close();
   });
 
-  /**
-   * Issue #7's error half. Asserts only the feedback a visitor should see,
-   * which this cache configuration does not deliver — hence test.fail().
-   * Remove the annotation when the fix lands; Playwright will demand it.
-   */
-  test.fail('non-AJAX validation errors survive the redirect back', async ({
-    playwright,
+  test('non-AJAX validation errors survive the redirect back', async ({
+    browser,
   }) => {
     const marker = uniqueMarker('qi-errors');
-    const api = await queryInsensitiveContext(playwright);
+    const { context, page } = await openWarmKitchenSink(browser);
 
-    expect(cacheStatus(await warmUntilHit(api, '/kitchen-sink/'))).toBe('HIT');
+    await page.fill(NAME_INPUT, marker);
+    const redirect = await submitAndCaptureRedirect(
+      page,
+      FORM,
+      'oriel-errors=kitchen_sink',
+    );
 
-    const redirect = await postKitchenSink(api, { name: marker, email: '' });
-    const location = redirect.headers()['location'];
-    expect(location).toContain('oriel-errors=kitchen_sink');
+    // The feedback below is worth nothing unless the page carrying it really
+    // did come from cache.
+    expect(cacheStatus(redirect)).toBe('HIT');
 
-    const html = await (await api.get(location)).text();
+    await expect(page.locator('.oriel-form__message--error')).toBeVisible();
+    await expect(page.locator(EMAIL_ERROR)).toHaveText('Email is required.');
+    await expect(page.locator(NAME_INPUT)).toHaveValue(marker);
 
-    expect(html).toContain('oriel-form__message--error');
-    expect(html).toContain('Email is required.');
-    expect(html).toContain(`value="${marker}"`);
-
-    await api.dispose();
+    await context.close();
   });
 
-  /**
-   * Issue #7's success half — same annotation, same removal-on-fix. The
-   * submission itself completing (only the feedback UI is at risk) is asserted
-   * here rather than in a sibling: it is the whole claim the spec rests on.
-   */
-  test.fail('non-AJAX confirmation survives the redirect back', async ({
-    playwright,
+  test('non-AJAX confirmation survives the redirect back', async ({
+    browser,
   }) => {
     const marker = uniqueMarker('qi-submitted');
     const email = 'qi-submitted@example.test';
-    const api = await queryInsensitiveContext(playwright);
+    const { context, page } = await openWarmKitchenSink(browser);
 
-    expect(cacheStatus(await warmUntilHit(api, '/kitchen-sink/'))).toBe('HIT');
+    await page.fill(NAME_INPUT, marker);
+    await page.fill(EMAIL_INPUT, email);
+    const redirect = await submitAndCaptureRedirect(
+      page,
+      FORM,
+      'oriel-submitted=kitchen_sink',
+    );
 
-    const redirect = await postKitchenSink(api, { name: marker, email });
-    const location = redirect.headers()['location'];
-    expect(location).toContain('oriel-submitted=kitchen_sink');
+    expect(cacheStatus(redirect)).toBe('HIT');
 
+    // The submission itself was never at risk under this configuration — only
+    // the feedback UI was. Asserted here because it is the claim the spec
+    // rests on.
     const meta = findSubmissionMeta('_oriel_name', marker);
     expect(meta).not.toBeNull();
     expect(meta?.['_oriel_email']).toBe(email);
 
-    expect(await (await api.get(location)).text()).toContain(
+    await expect(page.locator('.oriel-form__message--success')).toHaveText(
       KITCHEN_SINK_CONFIRMATION,
     );
 
-    await api.dispose();
+    await context.close();
+  });
+
+  /**
+   * The feedback query args drive two client behaviours that have to compose:
+   * scroll-to-form (which expands a `hide`-wrapped form) and hydration. On a
+   * cached redirect target the confirmation only becomes visible if both run.
+   */
+  test('hydrated feedback lands inside a form the scroll handler expanded', async ({
+    browser,
+  }) => {
+    const marker = uniqueMarker('qi-toggle');
+    const context = await browser.newContext({ baseURL: QUERY_INSENSITIVE_URL });
+
+    expect(
+      cacheStatus(
+        await warmUntilHit(context.request, `${QUERY_INSENSITIVE_URL}/toggle/`),
+      ),
+    ).toBe('HIT');
+
+    const page = await context.newPage();
+    await page.goto('/toggle/');
+    await page.click('button.oriel-form__toggle');
+    await page.fill('input[name="oriel[marker]"]', marker);
+
+    const redirect = await submitAndCaptureRedirect(
+      page,
+      TOGGLE_FORM,
+      'oriel-submitted=toggle',
+    );
+
+    expect(cacheStatus(redirect)).toBe('HIT');
+
+    await expect(page.locator('button.oriel-form__toggle')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(page.locator('.oriel-form__message--success')).toBeVisible();
+    await expect(page.locator('.oriel-form__message--success')).toHaveText(
+      TOGGLE_CONFIRMATION,
+    );
+
+    await context.close();
   });
 });

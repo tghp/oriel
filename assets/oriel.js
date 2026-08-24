@@ -2,6 +2,17 @@
   'use strict';
 
   /**
+   * The form-level banner shown when a submission failed validation. Kept
+   * identical to FormRenderer's server-rendered wording, so a visitor sees the
+   * same sentence whichever path produced it.
+   */
+  const VALIDATION_MESSAGE =
+    'There were errors with your submission. Please correct them and try again.';
+
+  /** Fallback confirmation, matching FormRenderer's when none is configured. */
+  const DEFAULT_CONFIRMATION = 'Your submission has been received.';
+
+  /**
    * Captcha provider configuration map.
    *
    * Each provider defines how to check readiness, render a widget, and reset it.
@@ -145,6 +156,148 @@
   }
 
   /**
+   * Feedback hydration — recover non-AJAX feedback a cache swallowed.
+   *
+   * A cache whose key excludes the query string answers the ?oriel-errors /
+   * ?oriel-submitted redirect with its stored copy of the bare page, so PHP
+   * never runs and no feedback renders. The browser's address bar survives
+   * that (caching shapes the served HTML, not the URL), so it is the trigger:
+   * when it names a form whose markup carries no feedback, fetch the feedback
+   * and render it here at the same parity the server would have. See ADR-0009.
+   *
+   * The server render stays primary — if PHP rendered anything, the form
+   * carries data-oriel-feedback and this does nothing.
+   */
+  function hydrateFeedback() {
+    const settings = window.orielSettings;
+
+    if (!settings || !settings.feedbackUrl) {
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const errorsFor = params.get('oriel-errors');
+    // Same precedence as handleScrollOnLoad and FormRenderer: errors win.
+    const formId = errorsFor || params.get('oriel-submitted');
+
+    if (!formId) {
+      return;
+    }
+
+    const form = findForm(formId);
+
+    if (!form || form.dataset.orielFeedback) {
+      return;
+    }
+
+    const body = new FormData();
+    body.append('oriel_form_id', formId);
+
+    // Logged-in cookie auth needs the wp_rest nonce, or core demotes the
+    // request to user 0 and the user-keyed state is invisible to it.
+    const nonce = form.querySelector('input[name="_wpnonce"]');
+
+    if (nonce) {
+      body.append('_wpnonce', nonce.value);
+    }
+
+    fetch(settings.feedbackUrl, {
+      method: 'POST',
+      body,
+      credentials: 'same-origin',
+    })
+      .then((response) => response.json())
+      .then((data) => {
+        renderFeedback(form, errorsFor ? 'errors' : 'submitted', data);
+      })
+      .catch(() => {
+        // Nothing to say: the page is already the pristine form a visitor
+        // would otherwise be looking at.
+      });
+  }
+
+  /**
+   * The form on this page registered under a given form ID.
+   *
+   * Found by its oriel_form_id input rather than the wrapper's id, which
+   * oriel_form_wrapper_id lets a site rename (compat mode drops it entirely).
+   */
+  function findForm(formId) {
+    const inputs = document.querySelectorAll('input[name="oriel_form_id"]');
+
+    for (const input of inputs) {
+      if (input.value === formId) {
+        return input.closest('form');
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Render fetched feedback into a form, then mark it as carrying feedback so
+   * nothing renders it twice.
+   */
+  function renderFeedback(form, kind, data) {
+    // Compat modes rename the wrapper class; the form's parent is the same
+    // element in every rendering, so it is the safe fallback.
+    const wrapper = form.closest('.oriel-form') || form.parentElement;
+
+    if (kind === 'submitted') {
+      showMessage(wrapper, form, data.message || DEFAULT_CONFIRMATION, 'success');
+    } else {
+      const errors = data.errors || {};
+
+      // No state left — consumed by a server render, or expired. Say nothing
+      // rather than banner an empty form.
+      if (Object.keys(errors).length === 0) {
+        return;
+      }
+
+      repopulateValues(form, data.values || {});
+      showFieldErrors(form, errors);
+      showMessage(wrapper, form, VALIDATION_MESSAGE, 'error');
+    }
+
+    form.dataset.orielFeedback = kind;
+
+    // The banner has just changed the page's height under the scroll
+    // handleScrollOnLoad already performed.
+    wrapper.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  /**
+   * Put submitted values back into the form's inputs.
+   *
+   * The one piece of feedback the AJAX path never needed, so it has no
+   * existing machinery to reuse. Values are keyed by field ID, which is what
+   * the input's oriel[{fieldId}] name carries.
+   */
+  function repopulateValues(form, values) {
+    const controls = [...form.elements];
+
+    for (const [fieldId, value] of Object.entries(values)) {
+      const named = controls.filter(
+        (control) => control.name === `oriel[${fieldId}]`
+      );
+
+      // A checkbox ships with a same-named hidden input holding its unchecked
+      // value; that one must keep its 0, or an unchecked box submits as ticked.
+      const hasCheckbox = named.some((control) => control.type === 'checkbox');
+
+      for (const control of named) {
+        if (control.type === 'checkbox') {
+          control.checked = !!value && value !== '0';
+        } else if (control.type === 'radio') {
+          control.checked = String(control.value) === String(value);
+        } else if (!hasCheckbox) {
+          control.value = value == null ? '' : value;
+        }
+      }
+    }
+  }
+
+  /**
    * Bind toggle buttons.
    *
    * Toggles hidden/aria-expanded on the target element.
@@ -237,7 +390,7 @@
           }
 
           // Show success message.
-          const message = body.message || 'Your submission has been received.';
+          const message = body.message || DEFAULT_CONFIRMATION;
           showMessage(wrapper, form, message, 'success');
 
           // Reset form and regenerate timing token.
@@ -249,12 +402,7 @@
           showFieldErrors(form, body.errors);
 
           // Also show a form-level error message.
-          showMessage(
-            wrapper,
-            form,
-            'There were errors with your submission. Please correct them and try again.',
-            'error'
-          );
+          showMessage(wrapper, form, VALIDATION_MESSAGE, 'error');
         } else {
           // Security or generic error.
           const errorMsg = body.message || 'Submission rejected.';
@@ -373,6 +521,7 @@
 
   function init() {
     handleScrollOnLoad();
+    hydrateFeedback();
     initToggles();
     initAjaxForms();
     renderCaptchaWidgets();

@@ -129,6 +129,17 @@ class FormRenderer
             $html .= ' data-oriel-ajax="' . esc_attr(rest_url('oriel/v1/submit')) . '"';
         }
 
+        // Records the feedback PHP rendered into this page. Its absence on a
+        // page whose URL carries a feedback query arg is how the client knows
+        // it received a cached copy and must hydrate instead. Emitted on the
+        // query arg alone — if PHP ran, it has already done all it can, state
+        // or no state. See ADR-0009.
+        $renderedFeedback = $this->renderedFeedback();
+
+        if ($renderedFeedback !== '') {
+            $html .= ' data-oriel-feedback="' . $renderedFeedback . '"';
+        }
+
         $html .= $this->renderAttributes($formElementAttrs);
         $html .= '>';
         $html .= '<input type="hidden" name="oriel_form_id" value="' . esc_attr($formId) . '">';
@@ -287,6 +298,21 @@ class FormRenderer
         }
 
         return ' ' . implode(' ', $parts);
+    }
+
+    /**
+     * Which feedback this render is showing: 'errors', 'submitted', or ''.
+     *
+     * Errors win when both query args name this form, matching the order the
+     * client's own trigger resolves them in.
+     */
+    private function renderedFeedback(): string
+    {
+        if ($this->hasErrors()) {
+            return 'errors';
+        }
+
+        return $this->isSubmitted() ? 'submitted' : '';
     }
 
     /**
