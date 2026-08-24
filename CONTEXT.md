@@ -61,6 +61,10 @@ _Avoid_: DTO, state object
 The errors and submitted values a failed non-AJAX submission leaves behind for exactly one redirect back to the form. Held in a short-lived transient keyed per visitor — by user ID, or for anonymous visitors by a token in the `oriel_state` cookie. Read once, then cleared.
 _Avoid_: session, flash data, stored state
 
+**Feedback hydration**:
+The client-side recovery of non-AJAX feedback — errors, submitted values, confirmation — when the served page came from a cache and PHP never rendered it. Triggered by a feedback query arg in the browser's URL when the form's markup shows no feedback.
+_Avoid_: rehydration, client-side fallback
+
 **Security check**:
 A pre-validation inspection of a submission that either passes or returns a rejection message. Built-ins: honeypot, rate limit, timing, nonce. Distinct from validation — a failed check rejects the submission wholesale with one generic message; validation produces per-field errors.
 
