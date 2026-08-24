@@ -76,7 +76,7 @@ class Plugin
         // through ?rest_route=). Printed once per page rather than per form.
         wp_add_inline_script(
             'oriel',
-            'window.orielSettings = ' . wp_json_encode([
+            'window.orielRest = ' . wp_json_encode([
                 'feedbackUrl' => rest_url('oriel/v1' . FeedbackEndpoint::ROUTE),
             ]) . ';',
             'before'

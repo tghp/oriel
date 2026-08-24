@@ -14,7 +14,7 @@ const FEEDBACK_STATE = [
     'values' => ['name' => 'Ada', 'email' => '', '_captcha_token' => 'tok'],
 ];
 
-const CONFIRMATION = 'Thanks — we got it.';
+const FEEDBACK_CONFIRMATION = 'Thanks — we got it.';
 
 /**
  * A registry holding one `contact` form: two fields and a confirmation.
@@ -24,7 +24,7 @@ function feedbackRegistry(): FormRegistry
     add_filter('oriel_forms', fn (array $forms): array => $forms + [
         'contact' => [
             'title'   => 'Contact',
-            'options' => ['confirmation' => CONFIRMATION],
+            'options' => ['confirmation' => FEEDBACK_CONFIRMATION],
             'fields'  => [
                 ['id' => 'name', 'name' => 'Name', 'type' => 'text'],
                 ['id' => 'email', 'name' => 'Email', 'type' => 'email'],
@@ -139,7 +139,7 @@ describe('confirmation feedback', function () {
         // One endpoint covers both flows: the success path has no state to
         // consume, just the message the server render would have printed.
         expect($endpoint->respond('contact')->get_data()['message'])
-            ->toBe(CONFIRMATION);
+            ->toBe(FEEDBACK_CONFIRMATION);
     });
 });
 

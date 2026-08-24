@@ -119,20 +119,41 @@
   window.orielCaptchaReady = renderCaptchaWidgets;
 
   /**
+   * The form this page's URL is carrying feedback for, and which kind of
+   * feedback — or null when it carries none.
+   *
+   * Scroll-to-form and feedback hydration are both driven off these two query
+   * args, so they resolve them in one place and cannot disagree about which
+   * form a URL names, or which arg wins when it somehow carries both.
+   *
+   * @returns {{formId: string, kind: 'errors'|'submitted'}|null}
+   */
+  function feedbackTarget() {
+    const params = new URLSearchParams(window.location.search);
+    const errorsFor = params.get('oriel-errors');
+
+    if (errorsFor) {
+      return { formId: errorsFor, kind: 'errors' };
+    }
+
+    const submittedFor = params.get('oriel-submitted');
+
+    return submittedFor ? { formId: submittedFor, kind: 'submitted' } : null;
+  }
+
+  /**
    * Scroll-to-form on page load.
    *
-   * Checks for ?oriel-errors={id} or ?oriel-submitted={id} query params.
    * If the form is inside a hidden toggle, expands it first.
    */
   function handleScrollOnLoad() {
-    const params = new URLSearchParams(window.location.search);
-    const targetId = params.get('oriel-errors') || params.get('oriel-submitted');
+    const target = feedbackTarget();
 
-    if (!targetId) {
+    if (!target) {
       return;
     }
 
-    const wrapper = document.getElementById(`oriel-${targetId}`);
+    const wrapper = document.getElementById(`oriel-${target.formId}`);
 
     if (!wrapper) {
       return;
@@ -169,29 +190,21 @@
    * carries data-oriel-feedback and this does nothing.
    */
   function hydrateFeedback() {
-    const settings = window.orielSettings;
+    const rest = window.orielRest;
+    const target = feedbackTarget();
 
-    if (!settings || !settings.feedbackUrl) {
+    if (!rest || !rest.feedbackUrl || !target) {
       return;
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const errorsFor = params.get('oriel-errors');
-    // Same precedence as handleScrollOnLoad and FormRenderer: errors win.
-    const formId = errorsFor || params.get('oriel-submitted');
-
-    if (!formId) {
-      return;
-    }
-
-    const form = findForm(formId);
+    const form = findForm(target.formId);
 
     if (!form || form.dataset.orielFeedback) {
       return;
     }
 
     const body = new FormData();
-    body.append('oriel_form_id', formId);
+    body.append('oriel_form_id', target.formId);
 
     // Logged-in cookie auth needs the wp_rest nonce, or core demotes the
     // request to user 0 and the user-keyed state is invisible to it.
@@ -201,14 +214,20 @@
       body.append('_wpnonce', nonce.value);
     }
 
-    fetch(settings.feedbackUrl, {
+    fetch(rest.feedbackUrl, {
       method: 'POST',
       body,
       credentials: 'same-origin',
     })
       .then((response) => response.json())
       .then((data) => {
-        renderFeedback(form, errorsFor ? 'errors' : 'submitted', data);
+        // Only a well-formed success is feedback. REST error bodies carry a
+        // `message` of their own — an unknown form, a stale nonce, a security
+        // plugin's 403 — and painting one of those into the page as a
+        // confirmation would be worse than the silence this is here to fix.
+        if (data && data.success) {
+          renderFeedback(form, target.kind, data);
+        }
       })
       .catch(() => {
         // Nothing to say: the page is already the pristine form a visitor

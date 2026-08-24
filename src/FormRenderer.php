@@ -251,7 +251,8 @@ class FormRenderer
             $html .= wp_nonce_field('oriel_submit_' . $formId, '_oriel_nonce', true, false);
 
             // wp_rest nonce so REST cookie auth keeps the logged-in user on
-            // AJAX submissions; without it core demotes the request to user 0.
+            // AJAX submissions and on feedback hydration, whose state is keyed
+            // by user ID; without it core demotes the request to user 0.
             $html .= wp_nonce_field('wp_rest', '_wpnonce', false, false);
         }
 

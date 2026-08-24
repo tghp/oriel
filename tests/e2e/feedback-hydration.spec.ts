@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { BASE_URL } from '../support/urls';
 import { uniqueMarker } from '../support/markers';
+import { wpCli } from '../support/wp';
 
 /**
  * Feedback hydration on the uncached host — the half of ADR-0009 that has to
@@ -93,6 +94,73 @@ test.describe('feedback hydration', () => {
     await page.goto('/kitchen-sink/');
 
     expect(await page.locator(FORM).getAttribute('data-oriel-feedback')).toBeNull();
+  });
+
+  /**
+   * Logged-in state is keyed by user ID, which the endpoint only sees if
+   * WordPress kept the identity — and for cookie-authenticated REST that takes
+   * the wp_rest nonce the form already renders. Without it core demotes the
+   * request to user 0 and the state is invisible, exactly as issue #1 found
+   * for AJAX submissions.
+   */
+  test('a logged-in hydration needs the wp_rest nonce to find its state', async ({
+    page,
+  }) => {
+    const marker = uniqueMarker('hydration-logged-in');
+    // A throwaway account, not admin: concurrent logins to one account race on
+    // the session_tokens user meta and can clobber each other's session.
+    const login = uniqueMarker('oriel-hydration-user').toLowerCase();
+    wpCli([
+      'user',
+      'create',
+      login,
+      `${login}@example.test`,
+      '--role=author',
+      '--user_pass=password',
+    ]);
+
+    await page.goto('/wp-login.php');
+    await page.fill('#user_login', login);
+    await page.fill('#user_pass', 'password');
+    await page.click('#wp-submit');
+    await page.waitForURL(/wp-admin/);
+
+    await page.goto('/kitchen-sink/');
+    const restNonce = await page.locator('input[name="_wpnonce"]').inputValue();
+
+    // Fail a submission without following the redirect, so the state is still
+    // sitting there unconsumed for the endpoint to be asked about.
+    const redirect = await page.request.post(`${BASE_URL}/kitchen-sink/`, {
+      form: {
+        oriel_form_id: 'kitchen_sink',
+        'oriel[name]': marker,
+        'oriel[email]': '',
+        _oriel_tk: await page.locator('input[name="_oriel_tk"]').inputValue(),
+        _oriel_nonce: await page
+          .locator('input[name="_oriel_nonce"]')
+          .inputValue(),
+      },
+      maxRedirects: 0,
+    });
+    expect(redirect.status()).toBe(302);
+
+    const withoutNonce = await page.request.post(
+      `${BASE_URL}/wp-json${FEEDBACK_ROUTE}`,
+      { form: { oriel_form_id: 'kitchen_sink' } },
+    );
+
+    // Empty rather than an error: user 0 simply has no state, which the client
+    // treats as nothing to do.
+    expect((await withoutNonce.json()).errors).toEqual([]);
+
+    const withNonce = await page.request.post(
+      `${BASE_URL}/wp-json${FEEDBACK_ROUTE}`,
+      { form: { oriel_form_id: 'kitchen_sink', _wpnonce: restNonce } },
+    );
+    const body = await withNonce.json();
+
+    expect(body.errors).toEqual({ email: 'Email is required.' });
+    expect(body.values.name).toBe(marker);
   });
 
   test('the endpoint refuses every method but POST', async ({ request }) => {
