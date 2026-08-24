@@ -5,6 +5,7 @@ namespace Oriel;
 use Oriel\PostType;
 use Oriel\FormRegistry;
 use Oriel\FormProcessor;
+use Oriel\ErrorState;
 
 class Plugin
 {
@@ -24,6 +25,12 @@ class Plugin
     private $compat = [];
 
     /**
+     * @var ErrorState The request's error state, shared by everything that
+     *                 stores or reads it.
+     */
+    private $errorState;
+
+    /**
      * Get the singleton instance.
      */
     public static function instance(): self
@@ -40,6 +47,8 @@ class Plugin
      */
     private function __construct()
     {
+        $this->errorState = new ErrorState();
+
         add_action('init', [$this, 'onInit']);
         add_action('rest_api_init', [$this, 'onRestApiInit']);
     }
@@ -64,6 +73,10 @@ class Plugin
 
         add_shortcode('oriel_form', [$this, 'shortcode']);
         add_action('template_redirect', [$this, 'handleSubmission']);
+
+        // Consume error state before output begins: clearing its cookie needs
+        // the headers, which are long gone by the time a form renders.
+        add_action('template_redirect', [$this->errorState, 'consumeRequestState']);
     }
 
     /**
@@ -170,6 +183,14 @@ class Plugin
         }
 
         return oriel_form($atts['id'], $atts);
+    }
+
+    /**
+     * Get the request's error state store.
+     */
+    public function getErrorState(): ErrorState
+    {
+        return $this->errorState;
     }
 
     /**

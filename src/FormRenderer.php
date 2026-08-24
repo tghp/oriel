@@ -52,13 +52,16 @@ class FormRenderer
         $options = $this->config['options'] ?? [];
         $fields = $this->config['fields'] ?? [];
 
-        // Load stored state (values + errors) from a previous failed submission.
-        // Only when redirected back with ?oriel-errors: for guests, reading
-        // state starts a PHP session, and a PHPSESSID cookie on a plain render
-        // would make the page uncacheable under full-page caching.
-        $state = $this->hasErrors() ? $this->getStoredState() : null;
-        $storedValues = $state['values'] ?? [];
-        $storedErrors = $state['errors'] ?? [];
+        // Error state (values + errors) left by a previous failed submission.
+        // Only when redirected back with ?oriel-errors — a plain render must
+        // not go near the state cookie, or the page stops being cacheable.
+        // ErrorState already consumed it on template_redirect; this read shares
+        // that one.
+        $state = $this->hasErrors()
+            ? Plugin::instance()->getErrorState()->take($formId)
+            : null;
+        $stateValues = $state['values'] ?? [];
+        $stateErrors = $state['errors'] ?? [];
 
         // Build wrapper classes.
         $wrapperClass = 'oriel-form oriel-form--' . esc_attr($formId);
@@ -155,18 +158,18 @@ class FormRenderer
                 continue;
             }
 
-            // Resolve the field value: stored state takes priority, then `std` default.
+            // Resolve the field value: error state takes priority, then `std` default.
             $value = null;
 
-            if (isset($storedValues[$fieldId])) {
-                $value = $storedValues[$fieldId];
+            if (isset($stateValues[$fieldId])) {
+                $value = $stateValues[$fieldId];
             } elseif (isset($field['std'])) {
                 $value = is_callable($field['std']) ? call_user_func($field['std']) : $field['std'];
             }
 
-            // Attach stored error to the field config for rendering.
-            if (isset($storedErrors[$fieldId])) {
-                $field['error'] = $storedErrors[$fieldId];
+            // Attach the field's error, if the last submission gave it one.
+            if (isset($stateErrors[$fieldId])) {
+                $field['error'] = $stateErrors[$fieldId];
             }
 
             $fieldHtml = $instance->render($field, $value, $formId);
@@ -220,11 +223,6 @@ class FormRenderer
         // Wrap in hide pattern if requested.
         if (!empty($this->args['hide'])) {
             $html = $this->wrapHidden($html);
-        }
-
-        // Clear stored state after rendering so it's only used once.
-        if ($state) {
-            $this->clearStoredState();
         }
 
         return apply_filters('oriel_form_html', $html, $formId, $this->config, $this->args);
@@ -305,53 +303,6 @@ class FormRenderer
     private function hasErrors(): bool
     {
         return isset($_GET['oriel-errors']) && $_GET['oriel-errors'] === $this->formId;
-    }
-
-    /**
-     * Build the transient key for stored form state.
-     */
-    private function getTransientKey(): string
-    {
-        $formId = $this->formId;
-
-        if (is_user_logged_in()) {
-            $userId = get_current_user_id();
-
-            return 'oriel_state_' . $userId . '_' . $formId;
-        }
-
-        // For guests, use the PHP session ID.
-        if (!session_id()) {
-            session_start();
-        }
-
-        return 'oriel_state_' . session_id() . '_' . $formId;
-    }
-
-    /**
-     * Retrieve stored form state (values + errors) from a transient.
-     *
-     * @return array|null Array with 'values' and 'errors' keys, or null.
-     */
-    private function getStoredState(): ?array
-    {
-        $key = $this->getTransientKey();
-        $state = get_transient($key);
-
-        if (!is_array($state)) {
-            return null;
-        }
-
-        return $state;
-    }
-
-    /**
-     * Clear stored form state after rendering.
-     */
-    private function clearStoredState(): void
-    {
-        $key = $this->getTransientKey();
-        delete_transient($key);
     }
 
     /**

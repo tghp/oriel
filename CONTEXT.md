@@ -57,6 +57,10 @@ One stage of the pipeline. Every step runs on every submission; a step that must
 The mutable object threaded through the pipeline, carrying the submission's data, errors, and outcome.
 _Avoid_: DTO, state object
 
+**Error state**:
+The errors and submitted values a failed non-AJAX submission leaves behind for exactly one redirect back to the form. Held in a short-lived transient keyed per visitor — by user ID, or for anonymous visitors by a token in the `oriel_state` cookie. Read once, then cleared.
+_Avoid_: session, flash data, stored state
+
 **Security check**:
 A pre-validation inspection of a submission that either passes or returns a rejection message. Built-ins: honeypot, rate limit, timing, nonce. Distinct from validation — a failed check rejects the submission wholesale with one generic message; validation produces per-field errors.
 

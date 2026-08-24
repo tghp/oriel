@@ -8,11 +8,33 @@
 
 $GLOBALS['__wp_filters'] = [];
 $GLOBALS['__wp_transients'] = [];
+$GLOBALS['__wp_current_user'] = 0;
+
+if (! defined('HOUR_IN_SECONDS')) {
+    define('HOUR_IN_SECONDS', 3600);
+}
 
 function wp_stubs_reset(): void
 {
     $GLOBALS['__wp_filters'] = [];
     $GLOBALS['__wp_transients'] = [];
+    $GLOBALS['__wp_current_user'] = 0;
+}
+
+/**
+ * Everything currently in the transient store, for assertions.
+ */
+function wp_stubs_transients(): array
+{
+    return $GLOBALS['__wp_transients'];
+}
+
+/**
+ * Log a user in (any non-zero ID) or out (0) for the rest of the test.
+ */
+function wp_stubs_set_current_user(int $userId): void
+{
+    $GLOBALS['__wp_current_user'] = $userId;
 }
 
 if (! function_exists('add_filter')) {
@@ -46,5 +68,37 @@ if (! function_exists('set_transient')) {
         $GLOBALS['__wp_transients'][$key] = $value;
 
         return true;
+    }
+}
+
+if (! function_exists('delete_transient')) {
+    function delete_transient(string $key): bool
+    {
+        $existed = isset($GLOBALS['__wp_transients'][$key]);
+
+        unset($GLOBALS['__wp_transients'][$key]);
+
+        return $existed;
+    }
+}
+
+if (! function_exists('is_user_logged_in')) {
+    function is_user_logged_in(): bool
+    {
+        return $GLOBALS['__wp_current_user'] > 0;
+    }
+}
+
+if (! function_exists('get_current_user_id')) {
+    function get_current_user_id(): int
+    {
+        return $GLOBALS['__wp_current_user'];
+    }
+}
+
+if (! function_exists('is_ssl')) {
+    function is_ssl(): bool
+    {
+        return ! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
     }
 }

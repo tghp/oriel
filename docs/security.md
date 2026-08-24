@@ -9,6 +9,36 @@ Oriel uses a multi-layered security approach designed to work under full-page ca
 3. **Timing** — rejects submissions that arrive too quickly (< 3s) or too long after render (> 24h).
 4. **Nonce** — standard WP nonce verification, logged-in users only.
 
+### The `oriel_state` cookie
+
+When a non-AJAX submission fails, the errors and submitted values are stored in
+a 5-minute transient and the visitor is redirected back to the form with
+`?oriel-errors={formId}`. The transient is keyed per visitor: by user ID for
+logged-in users, and for anonymous visitors by a random single-use token
+carried in an `oriel_state` cookie (HttpOnly, `SameSite=Lax`, `Secure` over
+HTTPS, 5-minute lifetime).
+
+Oriel never starts a PHP session. Caching layers routinely strip `PHPSESSID`
+(Varnish cookie allowlists, Kinsta, WP Engine), which would lose the state
+between the POST and the redirected-to render, and an open session serializes a
+visitor's concurrent requests.
+
+**If your host or CDN filters cookies, allowlist `oriel_state`.** Without it,
+anonymous visitors whose submission fails validation see the generic error
+banner but an empty form — no inline errors, nothing repopulated.
+
+Cacheability is unaffected:
+
+- The cookie is set only on the error redirect (a POST response, never cached).
+- It is read and cleared on the `?oriel-errors` render, which query-string rules
+  already exclude from cache.
+- A plain render never touches it and emits no `Set-Cookie`.
+
+The one residue: a visitor who abandons the error page keeps the cookie until it
+expires, so on hosts that bypass the cache for requests carrying unknown cookies
+that visitor's own next few page views may miss cache. Nothing shared is
+affected, and it clears itself within 5 minutes.
+
 ### Security Hooks
 
 | Filter                               | Description                                            | Default                                                    |

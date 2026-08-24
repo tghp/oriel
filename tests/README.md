@@ -123,4 +123,7 @@ network access to the provider verification APIs:
 
 Tests assert on unique per-test marker values and search Mailpit by marker.
 There is **no per-test DB cleanup** — submissions accumulate across a run, so
-uniqueness of markers is what keeps assertions isolated.
+uniqueness of markers is what keeps assertions isolated. The same goes for the
+throwaway WP users the logged-in specs create: a unique login each time, never
+removed. (They avoid logging in as `admin`, since concurrent logins to one
+account race on the `session_tokens` user meta.)

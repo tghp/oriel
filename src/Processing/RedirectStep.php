@@ -2,6 +2,8 @@
 
 namespace Oriel\Processing;
 
+use Oriel\Plugin;
+
 class RedirectStep implements StepInterface
 {
     public function process(ProcessingContext $context): ProcessingContext
@@ -14,7 +16,9 @@ class RedirectStep implements StepInterface
         $baseUrl = strtok(home_url($_SERVER['REQUEST_URI'] ?? ''), '?');
 
         if (!empty($context->errors)) {
-            $this->storeState($context->formId, [
+            // Stored before wp_redirect() so the state cookie rides along on
+            // the 302 for anonymous visitors.
+            Plugin::instance()->getErrorState()->store($context->formId, [
                 'errors' => $context->errors,
                 'values' => $context->submittedData,
             ]);
@@ -34,24 +38,5 @@ class RedirectStep implements StepInterface
         }
 
         exit;
-    }
-
-    private function storeState(string $formId, array $state): void
-    {
-        $key = $this->getTransientKey($formId);
-        set_transient($key, $state, 300);
-    }
-
-    private function getTransientKey(string $formId): string
-    {
-        if (is_user_logged_in()) {
-            return 'oriel_state_' . get_current_user_id() . '_' . $formId;
-        }
-
-        if (!session_id()) {
-            session_start();
-        }
-
-        return 'oriel_state_' . session_id() . '_' . $formId;
     }
 }
