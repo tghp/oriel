@@ -9,6 +9,7 @@
 $GLOBALS['__wp_filters'] = [];
 $GLOBALS['__wp_transients'] = [];
 $GLOBALS['__wp_current_user'] = 0;
+$GLOBALS['__wp_nocache_calls'] = 0;
 
 if (! defined('HOUR_IN_SECONDS')) {
     define('HOUR_IN_SECONDS', 3600);
@@ -19,6 +20,7 @@ function wp_stubs_reset(): void
     $GLOBALS['__wp_filters'] = [];
     $GLOBALS['__wp_transients'] = [];
     $GLOBALS['__wp_current_user'] = 0;
+    $GLOBALS['__wp_nocache_calls'] = 0;
 }
 
 /**
@@ -27,6 +29,14 @@ function wp_stubs_reset(): void
 function wp_stubs_transients(): array
 {
     return $GLOBALS['__wp_transients'];
+}
+
+/**
+ * How many times the code under test asked for no-cache headers.
+ */
+function wp_stubs_nocache_calls(): int
+{
+    return $GLOBALS['__wp_nocache_calls'];
 }
 
 /**
@@ -93,6 +103,13 @@ if (! function_exists('get_current_user_id')) {
     function get_current_user_id(): int
     {
         return $GLOBALS['__wp_current_user'];
+    }
+}
+
+if (! function_exists('nocache_headers')) {
+    function nocache_headers(): void
+    {
+        $GLOBALS['__wp_nocache_calls']++;
     }
 }
 

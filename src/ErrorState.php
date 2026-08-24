@@ -102,6 +102,12 @@ class ErrorState
             return;
         }
 
+        // What renders next carries this visitor's own errors, so no cache may
+        // store it. The Set-Cookie clearing the token already stops most
+        // full-page caches; say it outright for the ones that ignore cookies
+        // or key without the query string.
+        nocache_headers();
+
         $this->take($formId);
     }
 

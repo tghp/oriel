@@ -29,10 +29,10 @@ banner but an empty form — no inline errors, nothing repopulated.
 
 Cacheability is unaffected:
 
-- The cookie is set only on the error redirect (a POST response, never cached).
-- It is read and cleared on the `?oriel-errors` render, which query-string rules
-  already exclude from cache.
-- A plain render never touches it and emits no `Set-Cookie`.
+- The cookie is set only on the error redirect — a POST response, never cached.
+- The `?oriel-errors` render sends no-cache headers alongside the `Set-Cookie`
+  that clears the token, so nothing stores a page carrying a visitor's errors.
+- A plain render never touches the cookie and emits no `Set-Cookie`.
 
 The one residue: a visitor who abandons the error page keeps the cookie until it
 expires, so on hosts that bypass the cache for requests carrying unknown cookies

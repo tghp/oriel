@@ -163,6 +163,17 @@ describe('consumeRequestState', function () {
         expect($request->take('contact'))->toBe(ERROR_STATE);
     });
 
+    it('tells caches never to store the error response', function () {
+        // A cache that keys without the query string, or ignores the
+        // Set-Cookie clearing the token, would otherwise serve one visitor's
+        // errors to everyone.
+        $_GET['oriel-errors'] = 'contact';
+
+        (new ErrorStateSpy())->consumeRequestState();
+
+        expect(wp_stubs_nocache_calls())->toBe(1);
+    });
+
     it('does nothing without the query arg', function () {
         $_COOKIE[ErrorState::COOKIE_NAME] = storeAnonymousState('contact');
 
@@ -171,6 +182,7 @@ describe('consumeRequestState', function () {
 
         expect(wp_stubs_transients())->not->toBe([]);
         expect($request->cookieWrites)->toBe([]);
+        expect(wp_stubs_nocache_calls())->toBe(0);
     });
 
     it('ignores a query arg that is not a form name', function () {
@@ -180,6 +192,7 @@ describe('consumeRequestState', function () {
         $request->consumeRequestState();
 
         expect($request->cookieWrites)->toBe([]);
+        expect(wp_stubs_nocache_calls())->toBe(0);
     });
 });
 
