@@ -7,7 +7,7 @@
     "env:bootstrap": "docker compose -f docker/docker-compose.yml run --rm cli sh /opt/oriel/bootstrap.sh",
     "env:down": "docker compose -f docker/docker-compose.yml down",
     "env:destroy": "docker compose -f docker/docker-compose.yml down -v",
-    "env:flush-cache": "docker compose -f docker/docker-compose.yml exec nginx sh -c 'rm -rf /var/cache/nginx/oriel/* && nginx -s reload'",
+    "env:flush-cache": "docker compose -f docker/docker-compose.yml exec nginx sh -c 'rm -rf /var/cache/nginx/oriel/* /var/cache/nginx/oriel-query-insensitive/* && nginx -s reload'",
     "env:wp": "docker compose -f docker/docker-compose.yml run --rm cli wp",
     "test": "playwright test",
     "test:ui": "playwright test --ui"

@@ -8,7 +8,9 @@ import {
 import { BASE_URL, CACHED_URL } from '../support/urls';
 import { uniqueMarker } from '../support/markers';
 import { findSubmissionMeta } from '../support/wp';
+import { timingToken } from '../support/html';
 import { STATE_COOKIE, setCookieHeaders } from '../support/cookies';
+import { cacheStatus, warmUntilHit } from '../support/cache';
 
 /**
  * Full-page-caching suite: proves the plugin's security design survives a
@@ -82,9 +84,7 @@ async function postFailingKitchenSink(
   marker: string,
 ): Promise<APIResponse> {
   const rendered = await api.get('/kitchen-sink/');
-  const token = (await rendered.text()).match(
-    /name="_oriel_tk"[^>]*value="([^"]*)"/,
-  )?.[1];
+  const token = timingToken(await rendered.text());
   expect(token, 'render carries a timing token').toBeTruthy();
 
   return api.post('/kitchen-sink/', {
@@ -104,13 +104,14 @@ test.describe('full-page caching — real nginx cache', () => {
     const url = `${CACHED_URL}/kitchen-sink/`;
 
     // Warm until nginx serves the document from cache. Sibling suites also
-    // hit this URL, so tolerate MISS/EXPIRED rounds before the HIT.
-    let cacheStatus = '';
-    for (let attempt = 0; attempt < 10 && cacheStatus !== 'HIT'; attempt++) {
+    // hit this URL, so tolerate MISS/EXPIRED rounds before the HIT. Navigated
+    // rather than fetched, since the test goes on to submit the form.
+    let status = '';
+    for (let attempt = 0; attempt < 10 && status !== 'HIT'; attempt++) {
       const response = await page.goto(url);
-      cacheStatus = response?.headers()['x-cache-status'] ?? '';
+      status = response ? cacheStatus(response) : '';
     }
-    expect(cacheStatus).toBe('HIT');
+    expect(status).toBe('HIT');
 
     // The POST bypasses the cache (nginx skips POSTs) and the redirect back
     // carries ?oriel-submitted, which also bypasses (query string rule).
@@ -131,22 +132,15 @@ test.describe('full-page caching — real nginx cache', () => {
   }) => {
     const url = `${CACHED_URL}/kitchen-sink/`;
 
-    let cacheStatus = '';
-    let body = '';
-    for (let attempt = 0; attempt < 10 && cacheStatus !== 'HIT'; attempt++) {
-      const response = await request.get(url);
-      cacheStatus = response.headers()['x-cache-status'] ?? '';
-      body = await response.text();
-    }
-    expect(cacheStatus).toBe('HIT');
+    const response = await warmUntilHit(request, url);
+    const body = await response.text();
+    expect(cacheStatus(response)).toBe('HIT');
 
     // Timing token present with a decodable base64 unix timestamp — the
     // cached copy is submittable within the max_time window.
-    const tokenMatch = body.match(/name="_oriel_tk"[^>]*value="([^"]*)"/);
-    expect(tokenMatch).not.toBeNull();
-    const renderTime = Number(
-      Buffer.from(tokenMatch![1], 'base64').toString(),
-    );
+    const token = timingToken(body);
+    expect(token).toBeTruthy();
+    const renderTime = Number(Buffer.from(token!, 'base64').toString());
     expect(renderTime).toBeGreaterThan(0);
     expect(renderTime).toBeLessThanOrEqual(Math.ceil(Date.now() / 1000));
 
@@ -367,16 +361,9 @@ test.describe('full-page caching — error state cookie', () => {
   test('a genuinely cached render still sets no cookies', async ({
     request,
   }) => {
-    const url = `${CACHED_URL}/kitchen-sink/`;
+    const response = await warmUntilHit(request, `${CACHED_URL}/kitchen-sink/`);
 
-    let cacheStatus = '';
-    let response!: APIResponse;
-    for (let attempt = 0; attempt < 10 && cacheStatus !== 'HIT'; attempt++) {
-      response = await request.get(url);
-      cacheStatus = response.headers()['x-cache-status'] ?? '';
-    }
-
-    expect(cacheStatus).toBe('HIT');
+    expect(cacheStatus(response)).toBe('HIT');
     expect(setCookieHeaders(response)).toEqual([]);
   });
 });

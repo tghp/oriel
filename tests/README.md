@@ -22,23 +22,24 @@ specs drive and tunes security for test speed.
 
 `docker compose` in `tests/docker/`:
 
-| Service   | Role                                                                                          |
-| --------- | --------------------------------------------------------------------------------------------- |
-| `db`      | MariaDB 11                                                                                     |
-| `wp`      | WordPress php-fpm (`ORIEL_WP_TAG`, default `php8.3-fpm`)                                        |
-| `nginx`   | Two ports: **8788** uncached, **8789** with FastCGI cache                                       |
-| `mailpit` | SMTP sink + UI/API on **8790**                                                                  |
-| `cli`     | Run-only WP-CLI helper (`ORIEL_CLI_TAG`, default `cli-php8.3`), gated behind the `tools` profile |
+| Service   | Role                                                                                                                                |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `db`      | MariaDB 11                                                                                                                          |
+| `wp`      | WordPress php-fpm (`ORIEL_WP_TAG`, default `php8.3-fpm`)                                                                            |
+| `nginx`   | Three ports: **8788** uncached, **8789** FastCGI-cached, **8791** FastCGI-cached with a query-insensitive cache key (issue #7 probe) |
+| `mailpit` | SMTP sink + UI/API on **8790**                                                                                                      |
+| `cli`     | Run-only WP-CLI helper (`ORIEL_CLI_TAG`, default `cli-php8.3`), gated behind the `tools` profile                                    |
 
 Port and image overrides via env vars:
 
-| Var                       | Default       | Purpose                        |
-| ------------------------- | ------------- | ------------------------------ |
-| `ORIEL_HTTP_PORT`         | `8788`        | Uncached nginx port            |
-| `ORIEL_HTTP_CACHED_PORT`  | `8789`        | FastCGI-cached nginx port      |
-| `ORIEL_MAILPIT_PORT`      | `8790`        | Mailpit UI/API                 |
-| `ORIEL_WP_TAG`            | `php8.3-fpm`  | WordPress php-fpm image tag     |
-| `ORIEL_CLI_TAG`           | `cli-php8.3`  | WP-CLI image tag                |
+| Var                                 | Default      | Purpose                             |
+| ----------------------------------- | ------------ | ----------------------------------- |
+| `ORIEL_HTTP_PORT`                   | `8788`       | Uncached nginx port                 |
+| `ORIEL_HTTP_CACHED_PORT`            | `8789`       | FastCGI-cached nginx port           |
+| `ORIEL_MAILPIT_PORT`                | `8790`       | Mailpit UI/API                      |
+| `ORIEL_HTTP_QUERY_INSENSITIVE_PORT` | `8791`       | Query-insensitive cached nginx port |
+| `ORIEL_WP_TAG`                      | `php8.3-fpm` | WordPress php-fpm image tag         |
+| `ORIEL_CLI_TAG`                     | `cli-php8.3` | WP-CLI image tag                    |
 
 The compose stack defines `ORIEL_TEST` in `WORDPRESS_CONFIG_EXTRA`. The fixture
 mu-plugin does nothing unless that constant is truthy.
@@ -52,7 +53,7 @@ From `tests/package.json`:
 | `env:up`           | `compose up --wait`, then idempotent bootstrap (WP install, permalinks, plugin activation, fixture pages) |
 | `env:down`         | Stop the stack                                                                                            |
 | `env:destroy`      | Stop and drop volumes                                                                                     |
-| `env:flush-cache`  | Clear the nginx FastCGI cache                                                                             |
+| `env:flush-cache`  | Clear both nginx FastCGI caches (the 8789 and 8791 zones)                                                 |
 | `env:bootstrap`    | Re-run the bootstrap step against a running stack                                                         |
 | `env:wp`           | WP-CLI passthrough, e.g. `npm run env:wp -- post list --post_type=oriel_submission`                       |
 | `test`             | Run Playwright; global-setup auto-runs `env:up` if the stack isn't reachable                              |

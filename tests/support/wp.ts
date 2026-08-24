@@ -1,18 +1,8 @@
-import { execFileSync } from 'node:child_process';
-import path from 'node:path';
+import { compose } from './compose';
 
-const COMPOSE_FILE = path.resolve(__dirname, '../docker/docker-compose.yml');
-
-/**
- * Run a wp-cli command in the stack's run-only cli service.
- * Args are passed as an array — no shell quoting pitfalls.
- */
+/** Run a wp-cli command in the stack's run-only cli service. */
 export function wpCli(args: string[]): string {
-  return execFileSync(
-    'docker',
-    ['compose', '-f', COMPOSE_FILE, 'run', '--rm', '-T', 'cli', 'wp', ...args],
-    { encoding: 'utf8' },
-  ).trim();
+  return compose(['run', '--rm', '-T', 'cli', 'wp', ...args]);
 }
 
 /** Run a PHP snippet inside WordPress and return stdout. */

@@ -1,7 +1,8 @@
 name: oriel-e2e
 
-# WP_HOME/WP_SITEURL follow the request host so the same install serves both
-# the uncached (8788) and cached (8789) nginx ports without canonical redirects.
+# WP_HOME/WP_SITEURL follow the request host so the same install serves the
+# uncached (8788), cached (8789) and query-insensitive cached (8791) nginx
+# ports without canonical redirects.
 x-wp-config-extra: &wp-config-extra |
   if (isset($$_SERVER['HTTP_HOST']) && $$_SERVER['HTTP_HOST']) {
       define('WP_HOME', 'http://' . $$_SERVER['HTTP_HOST']);
@@ -58,11 +59,13 @@ services:
     ports:
       - "${ORIEL_HTTP_PORT:-8788}:80"
       - "${ORIEL_HTTP_CACHED_PORT:-8789}:81"
+      - "${ORIEL_HTTP_QUERY_INSENSITIVE_PORT:-8791}:82"
     volumes:
       - wp_core:/var/www/html:ro
       - ../..:/var/www/html/wp-content/plugins/oriel:ro
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - nginx_cache:/var/cache/nginx/oriel
+      - nginx_query_insensitive_cache:/var/cache/nginx/oriel-query-insensitive
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
       interval: 5s
@@ -96,3 +99,4 @@ volumes:
   wp_core:
   db_data:
   nginx_cache:
+  nginx_query_insensitive_cache:
