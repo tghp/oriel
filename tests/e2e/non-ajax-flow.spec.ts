@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { uniqueMarker } from '../support/markers';
-import { wpCli } from '../support/wp';
+import { createThrowawayUser, login } from '../support/login';
 import { STATE_COOKIE } from '../support/cookies';
 
 const FORM = 'form#oriel-form-kitchen_sink';
@@ -56,23 +56,8 @@ test.describe('non-ajax submission flow', () => {
     context,
   }) => {
     const marker = uniqueMarker('non-ajax-logged-in');
-    // A throwaway account, not admin: concurrent logins to one account race on
-    // the session_tokens user meta and can clobber each other's session.
-    const login = uniqueMarker('oriel-state-user').toLowerCase();
-    wpCli([
-      'user',
-      'create',
-      login,
-      `${login}@example.test`,
-      '--role=author',
-      '--user_pass=password',
-    ]);
 
-    await page.goto('/wp-login.php');
-    await page.fill('#user_login', login);
-    await page.fill('#user_pass', 'password');
-    await page.click('#wp-submit');
-    await page.waitForURL(/wp-admin/);
+    await login(page, createThrowawayUser('oriel-state-user'));
 
     await page.goto('/kitchen-sink/');
     // The nonce only renders for logged-in users — proof this is one.

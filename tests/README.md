@@ -81,6 +81,11 @@ subject `Oriel Test: {form_id}` so specs can filter in Mailpit.
 
 `/redirect-target/` is a plain page that `redirect_form` lands on after success.
 
+`/two-forms/` breaks the one-form-per-page rule on purpose: it holds both
+`kitchen_sink` and `security_min`, whose field IDs are disjoint, so a duplicate
+`id` in its markup can only come from the security fields the two forms share
+(issue #6) and not from field IDs (issue #4).
+
 ## Per-request test controls
 
 Both headers are only honored because the compose stack defines `ORIEL_TEST`.

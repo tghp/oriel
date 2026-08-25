@@ -236,12 +236,21 @@ class FormRenderer
         $html = '';
 
         // Nonces: only for logged-in users (avoids stale tokens under full-page caching).
+        //
+        // Emitted by hand rather than with wp_nonce_field(), which hardcodes the
+        // input's id to its name with no filter to intervene: two forms on one
+        // page would then share both nonce ids. Names stay as they are — they
+        // are a contract (NonceCheck reads _oriel_nonce, core's REST cookie auth
+        // reads _wpnonce) — so only the ids carry the form id.
         if (is_user_logged_in()) {
-            $html .= wp_nonce_field('oriel_submit_' . $formId, '_oriel_nonce', true, false);
+            $html .= $this->renderNonceInput('_oriel_nonce', 'oriel_submit_' . $formId);
+
+            // The referer field wp_nonce_field() emitted alongside this nonce.
+            $html .= wp_referer_field(false);
 
             // wp_rest nonce so REST cookie auth keeps the logged-in user on
             // AJAX submissions; without it core demotes the request to user 0.
-            $html .= wp_nonce_field('wp_rest', '_wpnonce', false, false);
+            $html .= $this->renderNonceInput('_wpnonce', 'wp_rest');
         }
 
         // Honeypot: hidden field that bots fill but humans don't.
@@ -262,6 +271,21 @@ class FormRenderer
         $html .= '<input type="hidden"';
         $html .= ' name="' . esc_attr(\Oriel\Security\TimingCheck::FIELD_NAME) . '"';
         $html .= ' value="' . esc_attr(base64_encode((string) time())) . '"';
+        $html .= ' />';
+
+        return $html;
+    }
+
+    /**
+     * Render one hidden nonce input, named $name and id'd `{$name}_{$formId}`
+     * so the same nonce in a second form on the page keeps a unique id.
+     */
+    private function renderNonceInput(string $name, string $action): string
+    {
+        $html = '<input type="hidden"';
+        $html .= ' id="' . esc_attr($name . '_' . $this->formId) . '"';
+        $html .= ' name="' . esc_attr($name) . '"';
+        $html .= ' value="' . esc_attr(wp_create_nonce($action)) . '"';
         $html .= ' />';
 
         return $html;

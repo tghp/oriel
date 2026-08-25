@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { BASE_URL } from '../support/urls';
 import { uniqueMarker } from '../support/markers';
+import { login } from '../support/login';
 import { findSubmissionMeta } from '../support/wp';
 
 /**
@@ -199,20 +200,12 @@ test.describe('nonce (logged-in only)', () => {
   // a clobbered session renders the form anonymously — without a nonce.
   test.describe.configure({ mode: 'default' });
 
-  async function loginAsAdmin(page: Page): Promise<void> {
-    await page.goto('/wp-login.php');
-    await page.fill('#user_login', 'admin');
-    await page.fill('#user_pass', 'password');
-    await page.click('#wp-submit');
-    await page.waitForURL(/wp-admin/);
-  }
-
   test('logged-in render includes the nonce and a valid one is accepted', async ({
     page,
   }) => {
     const marker = uniqueMarker('sec-nonce-ok');
 
-    await loginAsAdmin(page);
+    await login(page, 'admin');
     await page.goto(FORM_URL);
 
     await expect(page.locator(NONCE_INPUT)).toBeAttached();
@@ -226,7 +219,7 @@ test.describe('nonce (logged-in only)', () => {
   test('logged-in tampered nonce is rejected', async ({ page }) => {
     const marker = uniqueMarker('sec-nonce-bad');
 
-    await loginAsAdmin(page);
+    await login(page, 'admin');
     await page.goto(FORM_URL);
 
     await page.locator(NONCE_INPUT).evaluate((el) => {
@@ -291,7 +284,7 @@ test.describe('nonce (logged-in only)', () => {
     }) => {
       const marker = uniqueMarker('sec-rest-id');
 
-      await loginAsAdmin(page);
+      await login(page, 'admin');
       await page.goto(AJAX_FORM_URL);
 
       const restNonce = page.locator(AJAX_REST_NONCE_INPUT);
@@ -337,7 +330,7 @@ test.describe('nonce (logged-in only)', () => {
     }) => {
       const marker = uniqueMarker('sec-rest-badnonce');
 
-      await loginAsAdmin(page);
+      await login(page, 'admin');
       await page.goto(AJAX_FORM_URL);
 
       await page.locator(AJAX_ORIEL_NONCE_INPUT).evaluate((el) => {
@@ -358,7 +351,7 @@ test.describe('nonce (logged-in only)', () => {
     }) => {
       const marker = uniqueMarker('sec-rest-badrest');
 
-      await loginAsAdmin(page);
+      await login(page, 'admin');
       await page.goto(AJAX_FORM_URL);
 
       await page.locator(AJAX_REST_NONCE_INPUT).evaluate((el) => {

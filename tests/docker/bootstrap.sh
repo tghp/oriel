@@ -51,5 +51,8 @@ create_page redirect-form         "Redirect Form"          '[oriel_form id="redi
 create_page redirect-target       "Redirect Target"        'Redirect landed.'
 create_page delete-after          "Delete After"           '[oriel_form id="delete_after"]'
 create_page toggle                "Toggle"                 '[oriel_form id="toggle" hide="1" hide_button_label="Show form"]'
+# Two forms with disjoint field ids, so id collisions can only come from the
+# shared security fields (issue #6) rather than from field ids (issue #4).
+create_page two-forms             "Two Forms"              '[oriel_form id="kitchen_sink"][oriel_form id="security_min"]'
 
 echo "Bootstrap complete."
