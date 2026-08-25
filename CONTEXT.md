@@ -33,6 +33,10 @@ _Avoid_: field class, input type
 **Transient field**:
 A field whose type renders but is never validated, stored, or emailed. The captcha field is the only built-in one.
 
+**Display value**:
+The human-readable rendering of a stored value, produced by the field type that owns it — `1` becomes "Yes", an option key becomes its label. Always plain text, never markup (ADR-0010).
+_Avoid_: formatted value, label (a label is the field's `name`)
+
 **Captcha provider**:
 A verification backend (reCAPTCHA, Turnstile) that the captcha field delegates server-side token verification to. Registered under a provider slug.
 
@@ -67,6 +71,12 @@ _Avoid_: rehydration, client-side fallback
 
 **Security check**:
 A pre-validation inspection of a submission that either passes or returns a rejection message. Built-ins: honeypot, rate limit, timing, nonce. Distinct from validation — a failed check rejects the submission wholesale with one generic message; validation produces per-field errors.
+
+### Admin
+
+**Submission viewer**:
+The read-only display of a submission post's field values on its admin edit screen. Resolves the form definition from the post's taxonomy term to pair each stored value with its field's label and display value; meta with no matching field is shown separately rather than hidden.
+_Avoid_: meta box (the WordPress mechanism, not the concept), submission editor (it never writes)
 
 ### Compat
 
