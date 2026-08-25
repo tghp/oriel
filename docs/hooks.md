@@ -86,6 +86,14 @@ All return `string`. Args: `$class, $field, $formId`.
 | `oriel_field_error_class`         | filter | Error message div class                                  |
 | `oriel_field_radios_class`        | filter | Radio button group wrapper class                         |
 
+#### Has-Value Classes
+
+| Hook                      | Type   | Return  | Args                         | Description                                                                                                                                                                                                                          |
+| ------------------------- | ------ | ------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `oriel_has_value_classes` | filter | `array` | `$classes, $formId, $config` | `['input' => 'oriel-has-value', 'field' => 'oriel-field--has-value']` — classes `oriel.js` applies while an input is focused or holds a value, for floating labels. Space-separate for multiple; an empty string skips that element. |
+
+These render onto the `<form>` as `data-oriel-has-value-input` / `data-oriel-has-value-field` and `oriel.js` reads them at runtime. The wrapper it targets is found via `data-oriel-field`, not a class, so class filters can't break it.
+
 ### Security
 
 | Hook                                 | Type   | Return   | Args          | Description                                                 |

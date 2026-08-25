@@ -29,7 +29,7 @@ class CheckboxField extends AbstractField
 
         $inputWrapperClass = apply_filters('oriel_field_input_wrapper_class', 'oriel-field__input', $field, $formId);
 
-        $html = '<div class="' . $classes . '">';
+        $html = '<div class="' . $classes . '" data-oriel-field="' . esc_attr($id) . '">';
         $html .= '<div class="' . $inputWrapperClass . '">';
         $html .= $this->renderInput($field, $value, $formId);
         $html .= '</div>';

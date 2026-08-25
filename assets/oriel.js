@@ -242,6 +242,7 @@
 
           // Reset form and regenerate timing token.
           form.reset();
+          syncHasValue(form);
           regenerateTimingToken(form);
           resetCaptchaWidget(form);
         } else if (body.errors) {
@@ -354,6 +355,91 @@
   }
 
   /**
+   * Has-value state.
+   *
+   * Fields get a has-value class while focused, or whenever they hold a value.
+   * This is what lets CSS float/shrink labels out of the way of typed content.
+   * The class lands on both the input and its field wrapper so styles can hook
+   * onto either.
+   *
+   * The class names come from the form's data attributes rather than being
+   * hardcoded, so a compat mode (e.g. tghpmb) can serve the names its existing
+   * stylesheet expects.
+   */
+  const hasValueSelector =
+    'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]), textarea, select';
+
+  function initHasValue() {
+    const forms = document.querySelectorAll('form[data-oriel-form]');
+
+    for (const form of forms) {
+      form.addEventListener('focusin', handleHasValueFocus);
+      form.addEventListener('focusout', handleHasValueBlur);
+
+      // Server-rendered values (repopulated after a non-AJAX error) count too.
+      syncHasValue(form);
+    }
+  }
+
+  function handleHasValueFocus(e) {
+    if (!e.target.matches(hasValueSelector)) {
+      return;
+    }
+
+    setHasValue(e.currentTarget, e.target, true);
+  }
+
+  function handleHasValueBlur(e) {
+    if (!e.target.matches(hasValueSelector)) {
+      return;
+    }
+
+    setHasValue(e.currentTarget, e.target, Boolean(e.target.value));
+  }
+
+  /**
+   * Re-evaluate every field in a form — used on load and after form.reset().
+   */
+  function syncHasValue(form) {
+    const inputs = form.querySelectorAll(hasValueSelector);
+
+    for (const input of inputs) {
+      setHasValue(form, input, Boolean(input.value));
+    }
+  }
+
+  function setHasValue(form, input, hasValue) {
+    const inputClasses = classList(form.dataset.orielHasValueInput);
+    const fieldClasses = classList(form.dataset.orielHasValueField);
+    const field = input.closest('[data-oriel-field]');
+
+    toggleClasses(input, inputClasses, hasValue);
+
+    if (field) {
+      toggleClasses(field, fieldClasses, hasValue);
+    }
+  }
+
+  /**
+   * Split a class attribute value into individual class names.
+   */
+  function classList(value) {
+    return (value || '').split(/\s+/).filter(Boolean);
+  }
+
+  function toggleClasses(el, classes, add) {
+    if (!classes.length) {
+      return;
+    }
+
+    if (add) {
+      el.classList.add(...classes);
+    } else {
+      el.classList.remove(...classes);
+    }
+  }
+
+  /**
    * Regenerate the timing token after a successful AJAX submission.
    */
   function regenerateTimingToken(form) {
@@ -375,6 +461,7 @@
     handleScrollOnLoad();
     initToggles();
     initAjaxForms();
+    initHasValue();
     renderCaptchaWidgets();
   }
 })();

@@ -129,6 +129,15 @@ class FormRenderer
             $html .= ' data-oriel-ajax="' . esc_attr(rest_url('oriel/v1/submit')) . '"';
         }
 
+        // JS hooks. data-oriel-form marks the form for oriel.js whatever the
+        // class filters have done to it; the has-value classes ride along so a
+        // compat mode can swap them for the naming its stylesheet expects.
+        $hasValueClasses = $this->getHasValueClasses($formId);
+
+        $html .= ' data-oriel-form="' . esc_attr($formId) . '"';
+        $html .= ' data-oriel-has-value-input="' . esc_attr($hasValueClasses['input']) . '"';
+        $html .= ' data-oriel-has-value-field="' . esc_attr($hasValueClasses['field']) . '"';
+
         $html .= $this->renderAttributes($formElementAttrs);
         $html .= '>';
         $html .= '<input type="hidden" name="oriel_form_id" value="' . esc_attr($formId) . '">';
@@ -289,6 +298,25 @@ class FormRenderer
         $html .= ' />';
 
         return $html;
+    }
+
+    /**
+     * Classes oriel.js applies to an input and its field wrapper while the
+     * input is focused or holds a value (used for floating labels).
+     *
+     * @return array{input: string, field: string}
+     */
+    private function getHasValueClasses(string $formId): array
+    {
+        $classes = apply_filters('oriel_has_value_classes', [
+            'input' => 'oriel-has-value',
+            'field' => 'oriel-field--has-value',
+        ], $formId, $this->config);
+
+        return [
+            'input' => $classes['input'] ?? '',
+            'field' => $classes['field'] ?? '',
+        ];
     }
 
     /**

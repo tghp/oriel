@@ -62,6 +62,7 @@ class TghpmbCompat
         add_filter('oriel_form_element_id', [$this, 'filterFormElementId'], 10, 3);
         add_filter('oriel_form_fields_wrapper_class', [$this, 'filterFieldsWrapperClass'], 10, 3);
         add_filter('oriel_form_fields_wrapper_attrs', [$this, 'filterFieldsWrapperAttrs'], 10, 3);
+        add_filter('oriel_has_value_classes', [$this, 'filterHasValueClasses'], 10, 3);
 
         // Field-level.
         add_filter('oriel_field_wrapper_class', [$this, 'filterFieldWrapperClass'], 10, 3);
@@ -154,6 +155,22 @@ class TghpmbCompat
         $attrs['id'] = 'form_' . esc_attr($formId);
 
         return $attrs;
+    }
+
+    /**
+     * tghp-mb-contact used a bare `has-value` on both the input and the
+     * .rwmb-field wrapper, and the theme's floating-label CSS still targets it.
+     */
+    public function filterHasValueClasses(array $classes, string $formId, array $config): array
+    {
+        if (!$this->isCompat($formId)) {
+            return $classes;
+        }
+
+        return [
+            'input' => 'has-value',
+            'field' => 'has-value',
+        ];
     }
 
     // ── Field-level ─────────────────────────────────────────────────
