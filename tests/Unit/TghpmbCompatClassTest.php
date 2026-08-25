@@ -95,14 +95,8 @@ describe('field-level classes', function () {
             ->toBe('oriel-field__input rwmb-input');
     });
 
-    /**
-     * Oriel gives the input element no class of its own, so appending to the
-     * empty default must not leave a leading space.
-     */
-    it('appends the type class to the input\'s empty default', function () {
-        expect($this->compat->filterInputClass('', ['id' => 'email', 'type' => 'email'], 'contact'))
-            ->toBe('rwmb-email');
-    });
+    // The input (control) class filter has its own file, alongside the rest of
+    // the per-field error markup: TghpmbCompatFieldErrorTest.
 });
 
 describe('submit classes', function () {
@@ -136,6 +130,6 @@ describe('non-compat forms', function () {
         expect($this->compat->filterLabelWrapperClass('oriel-field__label-wrapper', $field, 'newsletter'))->toBe('oriel-field__label-wrapper');
         expect($this->compat->filterRequiredClass('oriel-field__required', $field, 'newsletter'))->toBe('oriel-field__required');
         expect($this->compat->filterInputWrapperClass('oriel-field__input', $field, 'newsletter'))->toBe('oriel-field__input');
-        expect($this->compat->filterInputClass('', $field, 'newsletter'))->toBe('');
+        expect($this->compat->filterInputClass('oriel-field__control', $field, 'newsletter'))->toBe('oriel-field__control');
     });
 });

@@ -26,14 +26,15 @@ class CheckboxField extends AbstractField
         }
 
         $classes = apply_filters('oriel_field_wrapper_class', $classes, $field, $formId);
+        $classes = $this->appendErrorClass($classes, 'field', $field, $formId);
 
         $inputWrapperClass = apply_filters('oriel_field_input_wrapper_class', 'oriel-field__input', $field, $formId);
 
         $html = '<div class="' . $classes . '" data-oriel-field="' . esc_attr($id) . '">';
         $html .= '<div class="' . $inputWrapperClass . '">';
         $html .= $this->renderInput($field, $value, $formId);
-        $html .= '</div>';
         $html .= $this->renderError($field, $formId);
+        $html .= '</div>';
         $html .= '</div>';
 
         return $html;
@@ -49,6 +50,10 @@ class CheckboxField extends AbstractField
         $html = '<input type="hidden" name="' . esc_attr($inputName) . '" value="0" />';
         $html .= '<label for="' . esc_attr($inputId) . '">';
         $html .= '<input type="checkbox" id="' . esc_attr($inputId) . '" name="' . esc_attr($inputName) . '" value="1"' . $checked;
+
+        // The checkbox itself is the control; the value="0" companion that
+        // makes an unchecked box POST something is not, and stays classless.
+        $html .= $this->renderControlAttributes($field, $formId);
 
         if (!empty($field['required'])) {
             $html .= ' required="required"';

@@ -17,6 +17,12 @@ class RadioField extends AbstractField
         $inputName = $this->getInputName($field, $formId);
         $inputIdBase = $this->getInputId($field, $formId);
 
+        // Every radio in the group is a control, and jQuery-validation marked
+        // them all — so each gets the same class, error state and error
+        // reference, even though these hand-written inputs bypass the shared
+        // attribute builder.
+        $controlAttrs = $this->renderControlAttributes($field, $formId);
+
         $radiosClass = apply_filters('oriel_field_radios_class', 'oriel-field__radios', $field, $formId);
         $html = '<div class="' . $radiosClass . '">';
 
@@ -26,6 +32,8 @@ class RadioField extends AbstractField
 
             $html .= '<label for="' . esc_attr($optionId) . '">';
             $html .= '<input type="radio" id="' . esc_attr($optionId) . '" name="' . esc_attr($inputName) . '" value="' . esc_attr($optionValue) . '"' . $checked;
+
+            $html .= $controlAttrs;
 
             if (!empty($field['required'])) {
                 $html .= ' required="required"';

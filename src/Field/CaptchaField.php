@@ -20,6 +20,17 @@ class CaptchaField extends AbstractField
     }
 
     /**
+     * The widget div this type routes the input class filter onto is not a
+     * control — it keeps its compat token but takes no `oriel-field__control`.
+     *
+     * {@inheritdoc}
+     */
+    protected function isControl(): bool
+    {
+        return false;
+    }
+
+    /**
      * {@inheritdoc}
      */
     public function validate(array $field, $value): ?string
@@ -63,7 +74,7 @@ class CaptchaField extends AbstractField
         // oriel.js targets .oriel-captcha, so the filtered class is appended
         // rather than replacing it.
         $class = 'oriel-captcha';
-        $inputClass = apply_filters('oriel_field_input_class', '', $field, $formId);
+        $inputClass = $this->getControlClass($field, $formId);
 
         if ($inputClass) {
             $class .= ' ' . $inputClass;

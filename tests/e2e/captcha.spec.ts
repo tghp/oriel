@@ -52,6 +52,10 @@ test.describe('captcha: turnstile', () => {
     // locators — the observable render proof is oriel.js's rendered flag and
     // Turnstile's own hidden response input in the light DOM.
     const widget = page.locator('.oriel-captcha');
+    // The widget div routes through the input class filter but is not a
+    // control: no `oriel-field__control`, and nothing to describe (#15).
+    await expect(widget).toHaveAttribute('class', 'oriel-captcha');
+    expect(await widget.getAttribute('aria-describedby')).toBeNull();
     await expect(widget).toHaveAttribute('data-captcha-provider', 'turnstile');
     await expect(widget).toHaveAttribute(
       'data-captcha-sitekey',

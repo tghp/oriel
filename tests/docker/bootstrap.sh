@@ -45,6 +45,7 @@ create_page security-min          "Security Minimal"       '[oriel_form id="secu
 create_page security-min-ajax     "Security Minimal (AJAX)" '[oriel_form id="security_min_ajax"]'
 create_page compat-tghpmb         "Compat tghpmb"          '[oriel_form id="compat_tghpmb"]'
 create_page compat-tghpmb-ajax    "Compat tghpmb (AJAX)"   '[oriel_form id="compat_tghpmb_ajax"]'
+create_page compat-tghpmb-choices "Compat tghpmb (Choices)" '[oriel_form id="compat_tghpmb_choices"]'
 create_page captcha-turnstile     "Captcha Turnstile"      '[oriel_form id="captcha_turnstile"]'
 create_page captcha-turnstile-fail "Captcha Turnstile Fail" '[oriel_form id="captcha_turnstile_fail"]'
 create_page captcha-recaptcha     "Captcha reCAPTCHA"      '[oriel_form id="captcha_recaptcha"]'

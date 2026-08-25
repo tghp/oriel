@@ -10,6 +10,17 @@ class HiddenField extends AbstractField
     }
 
     /**
+     * Nothing to interact with, and no error element to be described by — but
+     * the class filter still runs, so a compat mode's token lands here.
+     *
+     * {@inheritdoc}
+     */
+    protected function isControl(): bool
+    {
+        return false;
+    }
+
+    /**
      * Hidden fields render only the input — no wrapper, label, desc, or error.
      *
      * {@inheritdoc}

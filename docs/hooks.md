@@ -68,6 +68,7 @@ All args: `$value, $field, $formId`.
 | Hook                              | Type   | Return   | Description                                                                                                      |
 | --------------------------------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------- |
 | `oriel_field_input_id`            | filter | `string` | Input element id (default `oriel_{fieldId}`). Propagates to label `for`, error `data-error-for`, and input name. |
+| `oriel_field_error_id`            | filter | `string` | Error element id (default `{inputId}-error`), which every control's `aria-describedby` points at                  |
 | `oriel_field_input_name`          | filter | `string` | Input element name (default `oriel[{fieldId}]`)                                                                  |
 | `oriel_field_input_attrs`         | filter | `array`  | Extra attributes on input element (default `[]`)                                                                 |
 | `oriel_field_label_wrapper_attrs` | filter | `array`  | Extra attributes on label wrapper div (default `[]`)                                                             |
@@ -84,11 +85,11 @@ All return `string`. Args: `$class, $field, $formId`.
 | `oriel_field_label_wrapper_class` | filter | Label wrapper div class                                  |
 | `oriel_field_label_class`         | filter | `<label>` element class                                  |
 | `oriel_field_input_wrapper_class` | filter | Input wrapper div class (default `oriel-field__input`)   |
-| `oriel_field_input_class`         | filter | Input element class (default `''`)                       |
+| `oriel_field_input_class`         | filter | Control element class (default `oriel-field__control`). Every control routes through it — including each radio in a group and a checkbox. The elements that are not controls (the hidden field's input, the captcha's widget div) still route through it but arrive with `''`, so a compat mode's tokens land there without them gaining the control class. |
 | `oriel_field_required_symbol`     | filter | Required indicator character (default `'*'`)             |
 | `oriel_field_required_class`      | filter | Required indicator `<span>` class                        |
 | `oriel_field_description_class`   | filter | Description paragraph class                              |
-| `oriel_field_error_class`         | filter | Error message div class                                  |
+| `oriel_field_error_class`         | filter | Error element (`<p>`) class. Names the element, which is always present — its error *state* is `oriel_field_error_classes` below. |
 | `oriel_field_radios_class`        | filter | Radio button group wrapper class                         |
 
 #### Has-Value Classes
@@ -98,6 +99,14 @@ All return `string`. Args: `$class, $field, $formId`.
 | `oriel_has_value_classes` | filter | `array` | `$classes, $formId, $config` | `['input' => 'oriel-has-value', 'field' => 'oriel-field--has-value']` — classes `oriel.js` applies while an input is focused or holds a value, for floating labels. Space-separate for multiple; an empty string skips that element. |
 
 These render onto the `<form>` as `data-oriel-has-value-input` / `data-oriel-has-value-field` and `oriel.js` reads them at runtime. The wrapper it targets is found via `data-oriel-field`, not a class, so class filters can't break it.
+
+#### Field Error Classes
+
+| Hook                        | Type   | Return  | Args                         | Description                                                                                                                                                                                       |
+| --------------------------- | ------ | ------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `oriel_field_error_classes` | filter | `array` | `$classes, $formId, $config` | `['field' => 'oriel-field--has-error', 'control' => 'oriel-field__control--has-error', 'error' => '']` — the tokens a field carries while it holds an error, on its wrapper, its control(s), and its error element. Space-separate for multiple; an empty string skips that element. |
+
+A field's inline error marks three elements, and both surfaces apply the same tokens: the server render for a failed non-AJAX submission, and `oriel.js` for an AJAX one. The resolved values ride to the client on the form's `data-oriel-field-errors` attribute, so an error `oriel.js` applies is indistinguishable from one PHP rendered. The tokens go on *after* the class filters above have run, so a compat mode's error token sits next to the class it qualifies — `oriel-field__control rwmb-email oriel-field__control--has-error rwmb-error`.
 
 ### Security
 

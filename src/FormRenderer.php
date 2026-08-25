@@ -138,15 +138,18 @@ class FormRenderer
         // JS hooks. data-oriel-form marks the form for oriel.js whatever the
         // class filters have done to it; the has-value classes ride along so a
         // compat mode can add the naming its stylesheet expects, and
-        // the message banner class/attrs likewise, so a banner oriel.js builds
-        // for the AJAX path is identical to one PHP would have rendered.
+        // the message banner class/attrs and field error classes likewise, so
+        // what oriel.js builds for the AJAX path is identical to what PHP
+        // would have rendered.
         $hasValueClasses = $this->getHasValueClasses($formId);
+        $fieldErrorClasses = FieldErrorClasses::forForm($formId);
 
         $html .= ' data-oriel-form="' . esc_attr($formId) . '"';
         $html .= ' data-oriel-has-value-input="' . esc_attr($hasValueClasses['input']) . '"';
         $html .= ' data-oriel-has-value-field="' . esc_attr($hasValueClasses['field']) . '"';
         // JSON_FORCE_OBJECT so an empty attrs map encodes as {} rather than [].
         $html .= ' data-oriel-messages="' . esc_attr(wp_json_encode($banners, JSON_FORCE_OBJECT)) . '"';
+        $html .= ' data-oriel-field-errors="' . esc_attr(wp_json_encode($fieldErrorClasses)) . '"';
 
         $html .= $this->renderAttributes($formElementAttrs);
         $html .= '>';

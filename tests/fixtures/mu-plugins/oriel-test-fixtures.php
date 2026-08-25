@@ -85,6 +85,20 @@ add_filter('oriel_admin_display_value', function ($value, $field, $postId) {
     return '<em>filtered ' . ($field['id'] ?? 'unknown') . '</em>';
 }, 10, 3);
 
+/*
+ * A required checkbox can't fail Oriel's own required check: the hidden
+ * value="0" companion means an unchecked box still POSTs a non-empty value. The
+ * error-markup specs need a checkbox that does fail, so force one through the
+ * public validation filter rather than reaching into the plugin.
+ */
+add_filter('oriel_validate_compat_tghpmb_choices', function (array $errors, array $data): array {
+    if (empty($data['agree'])) {
+        $errors['agree'] = 'Agree is required.';
+    }
+
+    return $errors;
+}, 10, 2);
+
 // Register the fixture forms.
 add_filter('oriel_forms', function (array $forms): array {
     // Shared field set for the two kitchen-sink variants — one field per
@@ -190,6 +204,33 @@ add_filter('oriel_forms', function (array $forms): array {
         'fields' => [
             ['id' => 'email',   'name' => 'Email',   'type' => 'email', 'required' => true, 'email' => true, 'placeholder' => 'Email'],
             ['id' => 'message', 'name' => 'Message', 'type' => 'text',  'required' => true, 'email' => true, 'placeholder' => 'Message'],
+        ],
+    ];
+
+    // Compat form whose fields are multi-control (a radio group) and
+    // hand-written outside the shared attribute builder (radio + checkbox), so
+    // the error-markup specs can prove every control in a failed field gets
+    // marked. Non-AJAX: the AJAX path finds a field wrapper by
+    // .oriel-field--{inputId}, which a checkbox wrapper doesn't carry (#16).
+    $forms['compat_tghpmb_choices'] = [
+        'title'   => 'Compat tghpmb (Choices)',
+        'options' => [
+            'ajax'          => false,
+            'compat'        => 'tghpmb',
+            'compat_prefix' => '_tghptest_',
+            'confirmation'  => 'Thanks — your compat_tghpmb_choices submission was received.',
+            'email'         => ['email' => 'compat_tghpmb_choices@example.test', 'title' => 'Oriel Test: compat_tghpmb_choices'],
+        ],
+        'fields' => [
+            [
+                'id'       => 'contact_method',
+                'name'     => 'Preferred contact method',
+                'type'     => 'radio',
+                'required' => true,
+                'options'  => ['email' => 'Email', 'phone' => 'Phone'],
+                'email'    => true,
+            ],
+            ['id' => 'agree', 'name' => 'Agree', 'type' => 'checkbox', 'required' => true, 'desc' => 'I agree to the terms', 'email' => true],
         ],
     ];
 

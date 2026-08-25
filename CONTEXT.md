@@ -30,6 +30,14 @@ _Avoid_: field definition, field config
 A stateless class implementing `FieldInterface`, registered under a type slug, that renders, validates, and sanitizes any field of its type.
 _Avoid_: field class, input type
 
+**Control**:
+The element in a field the visitor types into or picks from — the `<input>`, `<textarea>` or `<select>`. A field has one, except a radio group, which has one per option. Carries `oriel-field__control` and is described by the field's inline error. The hidden field's input, the checkbox's `value="0"` companion input, and the captcha's widget div are not controls.
+_Avoid_: the input (the field's `<input>` specifically, not the concept)
+
+**Inline error**:
+A field's own error message, shown against the control that failed — distinct from the message banner, which is per-submission and form-level. The element is always present and empty on a clean render; while it holds a message, three elements are marked: the field wrapper, every control, and the error element itself. Built by two surfaces that must agree, and filtered once server-side like the banner, so a compat mode maps it in one place.
+_Avoid_: error placeholder, field error message, validation message
+
 **Transient field**:
 A field whose type renders but is never validated, stored, or emailed. The captcha field is the only built-in one.
 

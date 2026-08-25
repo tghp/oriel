@@ -94,6 +94,12 @@ class TghpmbCompat
         add_filter('oriel_field_input_wrapper_class', [$this, 'filterInputWrapperClass'], 10, 3);
         add_filter('oriel_field_input_class', [$this, 'filterInputClass'], 10, 3);
         add_filter('oriel_field_input_attrs', [$this, 'filterInputAttrs'], 10, 3);
+        add_filter('oriel_field_error_id', [$this, 'filterErrorId'], 10, 3);
+        add_filter('oriel_field_error_classes', [$this, 'filterFieldErrorClasses'], 10, 3);
+        // No oriel_field_error_class callback: that filter names the error
+        // element, which is present error or not, and Meta Box's markup had no
+        // class there in the steady state. Its error *state* comes from
+        // oriel_field_error_classes above.
 
         // Submit-level.
         add_filter('oriel_form_submit_class', [$this, 'filterSubmitClass'], 10, 3);
@@ -317,6 +323,41 @@ class TghpmbCompat
         $attrs['aria-labelledby'] = $prefix . esc_attr($fieldId) . '-label';
 
         return $attrs;
+    }
+
+    /**
+     * jQuery-validation id'd the message it injected
+     * `{compat_prefix}{fieldId}-error` — the same prefixed form the label ids
+     * already use — and pointed `aria-describedby` at it. An id can't be
+     * appended to, so this one is rewritten rather than added to.
+     */
+    public function filterErrorId(string $id, array $field, string $formId): string
+    {
+        if (!$this->isCompat($formId)) {
+            return $id;
+        }
+
+        $fieldId = $field['id'] ?? '';
+
+        return $this->getPrefix($formId) . esc_attr($fieldId) . '-error';
+    }
+
+    /**
+     * jQuery-validation marked two elements on a failed field: the control
+     * itself and the `<p>` carrying the message, both with `rwmb-error`. It
+     * put nothing on the field wrapper, so that slot keeps Oriel's token alone.
+     */
+    public function filterFieldErrorClasses(array $classes, string $formId, array $config): array
+    {
+        if (!$this->isCompat($formId)) {
+            return $classes;
+        }
+
+        return [
+            'field'   => $classes['field'] ?? '',
+            'control' => $this->append($classes['control'] ?? '', 'rwmb-error'),
+            'error'   => $this->append($classes['error'] ?? '', 'rwmb-error'),
+        ];
     }
 
     // ── Submit-level ────────────────────────────────────────────────

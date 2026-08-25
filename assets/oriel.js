@@ -207,6 +207,28 @@
   }
 
   /**
+   * A control: the element in a field the visitor types into or picks from.
+   *
+   * One definition, shared by the two behaviours that mark controls up — error
+   * state lands on every control in a failed field, has-value on the same set
+   * minus checkboxes and radios, which hold no text for a floating label to
+   * move out of the way of. The hidden companion input a checkbox field emits,
+   * the hidden field type, and the captcha's widget div are not controls and
+   * match neither.
+   */
+  const controlExcludes = ':not([type="hidden"]):not([type="submit"])';
+  const controlSelector = `input${controlExcludes}, textarea, select`;
+  const hasValueSelector =
+    `input${controlExcludes}:not([type="checkbox"]):not([type="radio"]),` +
+    ' textarea, select';
+
+  function markControls(root, classes, add) {
+    for (const control of root.querySelectorAll(controlSelector)) {
+      toggleClasses(control, classes, add);
+    }
+  }
+
+  /**
    * Initialize AJAX submission on forms with [data-oriel-ajax].
    */
   function initAjaxForms() {
@@ -329,19 +351,56 @@
   }
 
   /**
-   * Clear all field-level errors.
+   * The class tokens a field in error carries on each of the three elements
+   * that mark it, as the server resolved them (a compat mode maps them there,
+   * so the mapping doesn't live here). Falls back to Oriel's own defaults if
+   * the attribute is missing or unparseable — ADR-0009's stale-page case.
    */
-  function clearFieldErrors(form) {
-    const errorDivs = form.querySelectorAll('[data-error-for]');
+  const fieldErrorDefaults = {
+    field: 'oriel-field--has-error',
+    control: 'oriel-field__control--has-error',
+    error: '',
+  };
 
-    for (const errorDiv of errorDivs) {
-      errorDiv.textContent = '';
+  function fieldErrorClasses(form) {
+    let config = fieldErrorDefaults;
+
+    if (form && form.dataset.orielFieldErrors) {
+      try {
+        config = {
+          ...fieldErrorDefaults,
+          ...JSON.parse(form.dataset.orielFieldErrors),
+        };
+      } catch (err) {
+        // Unparseable: the defaults config already holds stand.
+      }
     }
 
-    const errorFields = form.querySelectorAll('.oriel-field--has-error');
+    // Each slot may hold several tokens once a compat mode has appended its
+    // own, so they split on whitespace as the has-value classes do.
+    return {
+      field: classList(config.field),
+      control: classList(config.control),
+      error: classList(config.error),
+    };
+  }
 
-    for (const errorField of errorFields) {
-      errorField.classList.remove('oriel-field--has-error');
+  /**
+   * Clear all field-level errors: the messages and all three token sets.
+   */
+  function clearFieldErrors(form) {
+    const classes = fieldErrorClasses(form);
+
+    for (const errorEl of form.querySelectorAll('[data-error-for]')) {
+      errorEl.textContent = '';
+      toggleClasses(errorEl, classes.error, false);
+    }
+
+    // Scoped to the fields, as showFieldErrors is: the honeypot and the
+    // security inputs live outside any field and are not controls.
+    for (const field of form.querySelectorAll('[data-oriel-field]')) {
+      toggleClasses(field, classes.field, false);
+      markControls(field, classes.control, false);
     }
   }
 
@@ -407,25 +466,30 @@
   }
 
   /**
-   * Show per-field validation errors.
+   * Show per-field validation errors, marking up exactly what a PHP render of
+   * the same failure would: the message, plus the error tokens on the error
+   * element, the field wrapper and every control in it.
    *
    * Error keys from REST use raw field IDs (e.g. "name").
    * data-error-for uses input IDs (e.g. "oriel_name").
    */
   function showFieldErrors(form, errors) {
+    const classes = fieldErrorClasses(form);
+
     for (const [key, value] of Object.entries(errors)) {
       const inputId = `oriel_${key}`;
-      const errorDiv = form.querySelector(`[data-error-for="${inputId}"]`);
+      const errorEl = form.querySelector(`[data-error-for="${inputId}"]`);
 
-      if (errorDiv) {
-        errorDiv.textContent = value;
+      if (errorEl) {
+        errorEl.textContent = value;
+        toggleClasses(errorEl, classes.error, true);
       }
 
-      // Add error class to the field wrapper.
       const fieldWrapper = form.querySelector(`.oriel-field--${inputId}`);
 
       if (fieldWrapper) {
-        fieldWrapper.classList.add('oriel-field--has-error');
+        toggleClasses(fieldWrapper, classes.field, true);
+        markControls(fieldWrapper, classes.control, true);
       }
     }
   }
@@ -440,11 +504,9 @@
    *
    * The class names come from the form's data attributes rather than being
    * hardcoded, so a compat mode (e.g. tghpmb) can serve the names its existing
-   * stylesheet expects.
+   * stylesheet expects. The elements it applies to are hasValueSelector, the
+   * control set minus checkboxes and radios.
    */
-  const hasValueSelector =
-    'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]), textarea, select';
-
   function initHasValue() {
     const forms = document.querySelectorAll('form[data-oriel-form]');
 

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { normalizeFormHtml } from '../support/html';
 import { expectScrolledToForm, giveScrollHeadroom } from '../support/scroll';
 import { uniqueMarker } from '../support/markers';
@@ -31,6 +31,20 @@ const COMPAT_PREFIX = '_tghptest_';
 // field-error cases. Same compat config, no developer-supplied classes.
 const AJAX_FORM_ID = 'compat_tghpmb_ajax';
 const AJAX_PAGE_PATH = '/compat-tghpmb-ajax/';
+
+// The multi-control twin: a required radio group and a required checkbox, both
+// hand-written outside the shared attribute builder. Non-AJAX.
+const CHOICES_FORM_ID = 'compat_tghpmb_choices';
+const CHOICES_PAGE_PATH = '/compat-tghpmb-choices/';
+
+/**
+ * Error-state tokens, per element. Compat appends `rwmb-error` to the control
+ * and the error element — the two elements jQuery-validation marked — and adds
+ * nothing to the field wrapper, which Meta Box left alone.
+ */
+const FIELD_ERROR_CLASS = 'oriel-field--has-error';
+const CONTROL_ERROR_CLASS = 'oriel-field__control--has-error rwmb-error';
+const ERROR_EL_CLASS = 'oriel-field__error rwmb-error';
 
 const ERROR_BANNER_CLASS =
   'oriel-form__message oriel-form__message--error notice notice-error is-dismissible';
@@ -66,9 +80,10 @@ const SELECTOR_SKIP_LIST: Record<string, string> = {
   dashicons: 'icon font class used only inside clone controls',
   'rwmb-sortable-placeholder': 'jQuery UI drag state, added while sorting',
 
-  // ── Validation state — added client-side after a failed submit, not
-  //    present on a fresh render.
-  'rwmb-error': 'jQuery-validation error state class',
+  // ── Validation state — only on a field that failed, so never on a
+  //    steady-state render. Asserted by the inline field error tests below,
+  //    on both the server-rendered and the AJAX surface.
+  'rwmb-error': 'error state token; see the "inline field errors" tests',
 
   // ── Field types / markup the compat fixture form does not include.
   //    Compat emits rwmb-{type} per configured field, so these would apply
@@ -222,9 +237,8 @@ test.describe('tghpmb compat mode', () => {
         'oriel-field__required rwmb-required',
       );
 
-      // Input wrapper gains rwmb-input; the input gets the type class (Oriel
-      // gives the input element no class of its own) and the compat-prefixed
-      // aria-labelledby.
+      // Input wrapper gains rwmb-input; the control gets the type class after
+      // Oriel's own control class, plus the compat-prefixed aria-labelledby.
       const inputWrapper = field.locator('div.rwmb-input');
       await expect(inputWrapper).toHaveAttribute(
         'class',
@@ -232,11 +246,31 @@ test.describe('tghpmb compat mode', () => {
       );
 
       const input = inputWrapper.locator(`input[name="oriel[${fieldId}]"]`);
-      await expect(input).toHaveAttribute('class', `rwmb-${type}`);
+      await expect(input).toHaveAttribute(
+        'class',
+        `oriel-field__control rwmb-${type}`,
+      );
       await expect(input).toHaveAttribute('type', type);
       await expect(input).toHaveAttribute(
         'aria-labelledby',
         `${COMPAT_PREFIX}${fieldId}-label`,
+      );
+
+      // The error element is a <p>, the control's next sibling inside the
+      // input wrapper (where jQuery-validation injected its own), carrying the
+      // compat-prefixed id aria-describedby points at. Empty on a clean
+      // render, and with no error-state token on it.
+      const errorEl = inputWrapper.locator('> p.oriel-field__error');
+      await expect(errorEl).toHaveAttribute('class', 'oriel-field__error');
+      await expect(errorEl).toHaveAttribute(
+        'id',
+        `${COMPAT_PREFIX}${fieldId}-error`,
+      );
+      await expect(errorEl).toHaveAttribute('data-error-for', `oriel_${fieldId}`);
+      await expect(errorEl).toHaveText('');
+      await expect(input).toHaveAttribute(
+        'aria-describedby',
+        `${COMPAT_PREFIX}${fieldId}-error`,
       );
     }
 
@@ -285,12 +319,13 @@ test.describe('tghpmb compat mode', () => {
     await expect(honeypot).toBeAttached();
     await expect(honeypot).toHaveAttribute('tabindex', '-1');
 
-    // Error placeholders keep their Oriel class and data-error-for hook.
+    // Error elements keep their Oriel class and data-error-for hook, whatever
+    // the compat mode has done to their id.
     await expect(
-      form.locator('.oriel-field__error[data-error-for="oriel_email"]'),
+      form.locator('p.oriel-field__error[data-error-for="oriel_email"]'),
     ).toBeAttached();
     await expect(
-      form.locator('.oriel-field__error[data-error-for="oriel_message"]'),
+      form.locator('p.oriel-field__error[data-error-for="oriel_message"]'),
     ).toBeAttached();
   });
 
@@ -361,26 +396,165 @@ test.describe('tghpmb compat mode', () => {
   });
 
   /**
-   * The two oriel.js behaviours that keying on `oriel-*` classes buys back
-   * (issue #14). Both were dead while compat replaced those classes.
+   * Per-field inline errors (issue #15). Three elements get marked — the field
+   * wrapper, the control, the error element — and both surfaces must produce
+   * the same tokens in the same order, since a stylesheet cannot tell whether
+   * PHP rendered the failure or oriel.js applied it.
+   *
+   * The email field is the cross-surface comparison: its markup is identical
+   * on the non-AJAX and AJAX fixture forms.
    */
-  test('AJAX validation errors flag the field wrapper', async ({ page }) => {
-    await page.goto(AJAX_PAGE_PATH);
-    // Both fields are required; an empty submit forces validation errors.
-    await page.click(`form#${AJAX_FORM_ID} button[type="submit"]`);
+  test.describe('inline field errors', () => {
+    async function expectEmailFieldInError(page: Page, formId: string) {
+      const field = page.locator(`form#${formId} .field-email`);
 
-    // oriel.js finds the wrapper by .oriel-field--{inputId} and adds
-    // .oriel-field--has-error to it; appending is what keeps that hook alive.
-    const emailField = page.locator(`form#${AJAX_FORM_ID} .field-email`);
-    await expect(emailField).toHaveAttribute(
-      'class',
-      'oriel-field oriel-field--email oriel-field--oriel_email'
-        + ' rwmb-field rwmb-email-wrapper field-email required'
-        + ' oriel-field--has-error',
-    );
-    await expect(
-      page.locator('.oriel-field__error[data-error-for="oriel_email"]'),
-    ).toHaveText('Email is required.');
+      await expect(field).toHaveAttribute(
+        'class',
+        'oriel-field oriel-field--email oriel-field--oriel_email'
+          + ' rwmb-field rwmb-email-wrapper field-email required'
+          + ` ${FIELD_ERROR_CLASS}`,
+      );
+
+      const control = field.locator('input[name="oriel[email]"]');
+      await expect(control).toHaveAttribute(
+        'class',
+        `oriel-field__control rwmb-email ${CONTROL_ERROR_CLASS}`,
+      );
+
+      const errorEl = field.locator('p[data-error-for="oriel_email"]');
+      await expect(errorEl).toHaveAttribute('class', ERROR_EL_CLASS);
+      await expect(errorEl).toHaveAttribute(
+        'id',
+        `${COMPAT_PREFIX}email-error`,
+      );
+      await expect(errorEl).toHaveText('Email is required.');
+    }
+
+    test('a failed non-AJAX submit marks the wrapper, control and error element', async ({
+      page,
+    }) => {
+      await page.goto(PAGE_PATH);
+      // Both fields are required; an empty submit forces validation errors.
+      await page.click(`form#${FORM_ID} button[type="submit"]`);
+      await expect(page).toHaveURL(new RegExp(`oriel-errors=${FORM_ID}`));
+
+      await expectEmailFieldInError(page, FORM_ID);
+    });
+
+    test('a failed AJAX submit marks them identically', async ({ page }) => {
+      await page.goto(AJAX_PAGE_PATH);
+      await page.click(`form#${AJAX_FORM_ID} button[type="submit"]`);
+
+      // oriel.js finds the wrapper by .oriel-field--{inputId} and the controls
+      // within it; appending is what keeps those hooks alive under compat.
+      await expectEmailFieldInError(page, AJAX_FORM_ID);
+    });
+
+    test('a following AJAX success leaves no error token behind', async ({
+      page,
+    }) => {
+      const marker = uniqueMarker('compat-ajax-error-clear');
+      const submit = `form#${AJAX_FORM_ID} button[type="submit"]`;
+
+      await page.goto(AJAX_PAGE_PATH);
+      await page.click(submit);
+      await expectEmailFieldInError(page, AJAX_FORM_ID);
+
+      await page.fill('input[name="oriel[email]"]', `${marker}@example.test`);
+      await page.fill('input[name="oriel[message]"]', marker);
+      await page.click(submit);
+
+      await expect(page.locator('.oriel-form__message--success')).toBeVisible();
+
+      // Every token of the multi-token compat values comes off again.
+      const field = page.locator(`form#${AJAX_FORM_ID} .field-email`);
+      await expect(field).not.toHaveClass(/oriel-field--has-error/);
+
+      const control = field.locator('input[name="oriel[email]"]');
+      await expect(control).not.toHaveClass(/oriel-field__control--has-error/);
+      await expect(control).not.toHaveClass(/rwmb-error/);
+
+      const errorEl = field.locator('p[data-error-for="oriel_email"]');
+      await expect(errorEl).toHaveAttribute('class', 'oriel-field__error');
+      await expect(errorEl).toHaveText('');
+    });
+
+    test('every control in a radio group and a checkbox gets marked', async ({
+      page,
+    }) => {
+      await page.goto(CHOICES_PAGE_PATH);
+      await page.click(`form#${CHOICES_FORM_ID} button[type="submit"]`);
+      await expect(page).toHaveURL(
+        new RegExp(`oriel-errors=${CHOICES_FORM_ID}`),
+      );
+
+      const form = page.locator(`form#${CHOICES_FORM_ID}`);
+
+      // Radio group: the wrapper marked once, every radio in it marked
+      // individually — jQuery-validation did the same to a group.
+      const radioField = form.locator('.field-contact_method');
+      await expect(radioField).toHaveAttribute(
+        'class',
+        'oriel-field oriel-field--radio oriel-field--oriel_contact_method'
+          + ' rwmb-field rwmb-radio-wrapper field-contact_method required'
+          + ` ${FIELD_ERROR_CLASS}`,
+      );
+
+      const radios = radioField.locator('input[type="radio"]');
+      await expect(radios).toHaveCount(2);
+
+      for (const optionId of ['email', 'phone']) {
+        const radio = radioField.locator(`input#oriel_contact_method_${optionId}`);
+        await expect(radio).toHaveAttribute(
+          'class',
+          `oriel-field__control rwmb-radio ${CONTROL_ERROR_CLASS}`,
+        );
+        await expect(radio).toHaveAttribute(
+          'aria-describedby',
+          `${COMPAT_PREFIX}contact_method-error`,
+        );
+      }
+
+      const radioError = radioField.locator(
+        'p[data-error-for="oriel_contact_method"]',
+      );
+      await expect(radioError).toHaveAttribute('class', ERROR_EL_CLASS);
+      await expect(radioError).toHaveText(
+        'Preferred contact method is required.',
+      );
+
+      // Checkbox: the box itself is the control; the hidden value="0"
+      // companion that makes an unchecked box POST something is not, and
+      // carries no class at all.
+      const checkboxField = form.locator('.field-agree');
+      await expect(checkboxField).toHaveAttribute(
+        'class',
+        'oriel-field oriel-field--checkbox oriel-field--agree'
+          + ' rwmb-field rwmb-checkbox-wrapper field-agree required'
+          + ` ${FIELD_ERROR_CLASS}`,
+      );
+
+      const checkbox = checkboxField.locator('input#oriel_agree');
+      await expect(checkbox).toHaveAttribute(
+        'class',
+        `oriel-field__control rwmb-checkbox ${CONTROL_ERROR_CLASS}`,
+      );
+      await expect(checkbox).toHaveAttribute(
+        'aria-describedby',
+        `${COMPAT_PREFIX}agree-error`,
+      );
+      expect(
+        await checkboxField
+          .locator('input[type="hidden"]')
+          .getAttribute('class'),
+      ).toBeNull();
+
+      const checkboxError = checkboxField.locator(
+        'p[data-error-for="oriel_agree"]',
+      );
+      await expect(checkboxError).toHaveAttribute('class', ERROR_EL_CLASS);
+      await expect(checkboxError).toHaveText('Agree is required.');
+    });
   });
 
   test('a failed non-AJAX submit scrolls back to the form', async ({
