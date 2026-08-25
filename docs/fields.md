@@ -18,6 +18,18 @@ Built-in: `text`, `email`, `textarea`, `checkbox`, `select`, `radio`, `hidden`, 
 | `attributes`  | Array of extra HTML attributes on the input           |
 | `options`     | Key/value pairs for select and radio fields           |
 
+### Display Values
+
+A stored value is not a display value: a checkbox stores `1`/`0`, and select and radio store the option key while the label lives in `options`. Each field type reads its own values back through `displayValue(array $field, $value): string`, which the [submission viewer](submissions.md#submission-viewer) uses:
+
+| Type                     | Stored    | Displayed                                    |
+| ------------------------ | --------- | -------------------------------------------- |
+| `checkbox`               | `1` / `0` | `Yes` / `No`                                 |
+| `select`, `radio`        | Option key | The option's label (the key, if it's gone)   |
+| Everything else          | As stored | As stored                                    |
+
+**`displayValue()` must return plain text, never markup.** The viewer escapes it, and it is the only place that does — a type returning HTML would be stored XSS in wp-admin. Newlines survive via `white-space: pre-wrap` in CSS, so a textarea needs no `<br>`. See [ADR-0010](adr/0010-field-types-own-display-values.md).
+
 ### Custom Field Types
 
 ```php
@@ -26,6 +38,8 @@ add_filter('oriel_field_types', function (array $types): array {
     return $types;
 });
 ```
+
+Extending `Oriel\Field\AbstractField` is the easy path — it implements everything but `getType()` and `renderInput()`, including a `displayValue()` that returns the stored value as-is. Override `displayValue()` when the type stores something a human can't read.
 
 ### Captcha
 

@@ -15,6 +15,11 @@ if (! defined('HOUR_IN_SECONDS')) {
     define('HOUR_IN_SECONDS', 3600);
 }
 
+// Normally defined by oriel.php, which units under test never load.
+if (! defined('ORIEL_META_PREFIX')) {
+    define('ORIEL_META_PREFIX', '_oriel_');
+}
+
 function wp_stubs_reset(): void
 {
     $GLOBALS['__wp_filters'] = [];
@@ -51,6 +56,17 @@ if (! function_exists('add_filter')) {
     function add_filter(string $tag, callable $callback): void
     {
         $GLOBALS['__wp_filters'][$tag][] = $callback;
+    }
+}
+
+if (! function_exists('add_action')) {
+    /**
+     * Actions are filters in WordPress; units under test only ever register
+     * them (Plugin's constructor does), never fire them.
+     */
+    function add_action(string $tag, callable $callback): void
+    {
+        add_filter($tag, $callback);
     }
 }
 

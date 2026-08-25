@@ -8,6 +8,13 @@ class PostType
     const TAXONOMY = 'oriel_form';
 
     /**
+     * Meta flag (unprefixed) that keeps a submission post from being deleted
+     * by `delete_after_processing`. A control flag, never submission data —
+     * CleanupStep reads it and the submission viewer hides it.
+     */
+    const META_DO_NOT_DELETE = 'do_not_delete';
+
+    /**
      * Register the custom post type and taxonomy.
      */
     public static function register(): void

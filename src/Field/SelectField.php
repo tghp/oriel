@@ -4,6 +4,8 @@ namespace Oriel\Field;
 
 class SelectField extends AbstractField
 {
+    use OptionDisplayValue;
+
     protected function getType(): string
     {
         return 'select';

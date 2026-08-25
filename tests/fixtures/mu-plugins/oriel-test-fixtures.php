@@ -72,6 +72,19 @@ add_action('oriel_after_process_security_min_ajax', function ($postId): void {
     update_post_meta($postId, '_oriel_test_user_id', (string) get_current_user_id());
 });
 
+/*
+ * Observation channel for the submission-viewer specs (issue #11): a sentinel
+ * stored value the filter rewrites into markup, so a spec can prove the filter
+ * reaches the viewer and that the viewer escapes whatever it returns.
+ */
+add_filter('oriel_admin_display_value', function ($value, $field, $postId) {
+    if ($value !== 'ORIEL_FILTER_ME') {
+        return $value;
+    }
+
+    return '<em>filtered ' . ($field['id'] ?? 'unknown') . '</em>';
+}, 10, 3);
+
 // Register the fixture forms.
 add_filter('oriel_forms', function (array $forms): array {
     // Shared field set for the two kitchen-sink variants — one field per

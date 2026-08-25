@@ -79,6 +79,14 @@ abstract class AbstractField implements FieldInterface
     /**
      * {@inheritdoc}
      */
+    public function displayValue(array $field, $value): string
+    {
+        return (string) $value;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
     public function isTransient(): bool
     {
         return false;

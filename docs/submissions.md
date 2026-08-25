@@ -7,6 +7,17 @@ $value = oriel_get_submission_data($postId, 'email');
 // equivalent to: get_post_meta($postId, '_oriel_email', true);
 ```
 
+## Submission Viewer
+
+The edit screen for a submission shows a read-only **Submission Data** box. It resolves the form definition from the post's `oriel_form` term, so each row pairs a stored value with its field's label and field ID, in definition order.
+
+- Values are rendered by their field type's [`displayValue()`](fields.md#display-values) — a checkbox reads "Yes"/"No", a select or radio shows the option's label — and filtered through `oriel_admin_display_value`.
+- A field with nothing stored shows "No field data". An unchecked checkbox stores `0`, which is a value, so it shows "No".
+- Meta whose key matches no field in the form's current definition — a renamed or removed field, or a form no longer registered — appears in a separate **Unrecognized data** group below, keyed by raw meta key. Nothing stored is ever hidden.
+- `_oriel_do_not_delete` is a control flag rather than submission data, and never appears.
+
+The viewer never writes: form behavior comes from the code that defines the form ([ADR-0001](adr/0001-code-defined-forms-no-admin-ui.md)).
+
 ## AJAX Submissions
 
 When `'ajax' => true` is set in form options, the form submits via `fetch()` to the REST API instead of a full page reload.

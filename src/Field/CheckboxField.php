@@ -68,4 +68,15 @@ class CheckboxField extends AbstractField
     {
         return $value ? 1 : 0;
     }
+
+    /**
+     * Reads the int sanitize() returns and the "1"/"0" strings meta hands back
+     * alike, since "0" is falsy in PHP.
+     *
+     * {@inheritdoc}
+     */
+    public function displayValue(array $field, $value): string
+    {
+        return $value ? 'Yes' : 'No';
+    }
 }

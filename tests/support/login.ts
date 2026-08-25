@@ -6,12 +6,15 @@ import { wpCli } from './wp';
 export const PASSWORD = 'password';
 
 /**
- * Create a throwaway author account and return its login. Prefer this over
- * logging in as admin: concurrent logins to one account race on the
- * session_tokens user meta and can clobber each other's session, which renders
- * forms anonymously — without any nonce.
+ * Create a throwaway account and return its login. Prefer this over logging in
+ * as admin: concurrent logins to one account race on the session_tokens user
+ * meta and can clobber each other's session, which renders forms anonymously —
+ * without any nonce.
+ *
+ * Pass a `role` when the spec needs capabilities an author lacks — viewing
+ * submissions needs `edit_pages`, since the CPT uses `capability_type => page`.
  */
-export function createThrowawayUser(prefix: string): string {
+export function createThrowawayUser(prefix: string, role = 'author'): string {
   const login = uniqueMarker(prefix).toLowerCase();
 
   wpCli([
@@ -19,7 +22,7 @@ export function createThrowawayUser(prefix: string): string {
     'create',
     login,
     `${login}@example.test`,
-    '--role=author',
+    `--role=${role}`,
     `--user_pass=${PASSWORD}`,
   ]);
 

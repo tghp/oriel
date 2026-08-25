@@ -2,6 +2,8 @@
 
 namespace Oriel\Processing;
 
+use Oriel\PostType;
+
 class CleanupStep implements StepInterface
 {
     public function process(ProcessingContext $context): ProcessingContext
@@ -16,7 +18,7 @@ class CleanupStep implements StepInterface
             return $context;
         }
 
-        $doNotDelete = get_post_meta($context->postId, ORIEL_META_PREFIX . 'do_not_delete', true);
+        $doNotDelete = get_post_meta($context->postId, ORIEL_META_PREFIX . PostType::META_DO_NOT_DELETE, true);
 
         if ($doNotDelete === '1') {
             return $context;

@@ -111,6 +111,12 @@ All return `string`. Args: `$class, $field, $formId`.
 | `oriel_after_process`           | action | —       | `$formId, $postId`        | Fires after successful submission processing                                     |
 | `oriel_after_process_{$formId}` | action | —       | `$postId`                 | Fires after successful submission processing for a specific form                 |
 
+### Admin
+
+| Hook                        | Type   | Return   | Args                        | Description                                                                                                                       |
+| --------------------------- | ------ | -------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `oriel_admin_display_value` | filter | `string` | `$value, $field, $postId`   | One value as the [submission viewer](submissions.md#submission-viewer) shows it. `$field` is `[]` for meta no field claims. Plain text — the viewer escapes the return. |
+
 ### Email
 
 | Hook                  | Type   | Return   | Args                         | Description             |

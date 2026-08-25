@@ -71,6 +71,10 @@ class Plugin
             true
         );
 
+        if (is_admin()) {
+            (new Admin\SubmissionViewer())->register();
+        }
+
         add_shortcode('oriel_form', [$this, 'shortcode']);
         add_action('template_redirect', [$this, 'handleSubmission']);
 
