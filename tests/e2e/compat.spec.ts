@@ -19,6 +19,21 @@ const FORM_ID = 'compat_tghpmb';
 const PAGE_PATH = '/compat-tghpmb/';
 const COMPAT_PREFIX = '_tghptest_';
 
+// The AJAX twin of the fixture form, for the client-rendered banner cases.
+const AJAX_FORM_ID = 'compat_tghpmb_ajax';
+const AJAX_PAGE_PATH = '/compat-tghpmb-ajax/';
+
+// The banner appends compat tokens rather than replacing Oriel's own — see
+// docs/compat-mode.md for why.
+const ERROR_BANNER_CLASS =
+  'oriel-form__message oriel-form__message--error notice notice-error is-dismissible';
+const SUCCESS_BANNER_CLASS =
+  'oriel-form__message oriel-form__message--success rwmb-confirmation';
+
+// Identical on both surfaces — PHP renders this literal, oriel.js builds it.
+const ERROR_TEXT =
+  'There were errors with your submission. Please correct them and try again.';
+
 const COMPAT_CSS_PATH = path.resolve(
   __dirname,
   '../../assets/compat/tghpmb.css',
@@ -298,6 +313,103 @@ test.describe('tghpmb compat mode', () => {
     const meta = findSubmissionMeta('_oriel_message', marker);
     expect(meta).not.toBeNull();
     expect(meta?.['_oriel_email']).toBe(email);
+  });
+
+  /**
+   * The form-level banner (issue #13). Four cases: server-rendered and
+   * client-rendered (AJAX), each for success and error. All four must produce
+   * the same DOM — same class list, same id, same <p> wrapper — because a
+   * stylesheet cannot tell which surface built the banner.
+   */
+  test.describe('message banner', () => {
+    test('server-rendered error banner carries the Meta Box id and classes', async ({
+      page,
+    }) => {
+      await page.goto(PAGE_PATH);
+      // Both fields are required; an empty submit forces validation errors.
+      await page.click(`form#${FORM_ID} button[type="submit"]`);
+      await expect(page).toHaveURL(new RegExp(`oriel-errors=${FORM_ID}`));
+
+      const banner = page.locator('#rwmb-validation-message');
+      await expect(banner).toHaveCount(1);
+      await expect(banner).toHaveAttribute('class', ERROR_BANNER_CLASS);
+      // Text sits in a <p>, as mb-frontend-submission's did.
+      await expect(banner.locator('> p')).toHaveText(ERROR_TEXT);
+    });
+
+    test('server-rendered success banner appends rwmb-confirmation and takes no id', async ({
+      page,
+    }) => {
+      const marker = uniqueMarker('compat-banner-success');
+
+      await page.goto(PAGE_PATH);
+      await page.fill('input[name="oriel[email]"]', `${marker}@example.test`);
+      await page.fill('input[name="oriel[message]"]', marker);
+      await page.click(`form#${FORM_ID} button[type="submit"]`);
+      await expect(page).toHaveURL(new RegExp(`oriel-submitted=${FORM_ID}`));
+
+      const banner = page.locator('.oriel-form__message--success');
+      await expect(banner).toHaveAttribute('class', SUCCESS_BANNER_CLASS);
+      expect(await banner.getAttribute('id')).toBeNull();
+      await expect(banner.locator('> p')).toHaveText(
+        `Thanks — your ${FORM_ID} submission was received.`,
+      );
+    });
+
+    test('client-rendered error banner matches the server-rendered one', async ({
+      page,
+    }) => {
+      await page.goto(AJAX_PAGE_PATH);
+      await page.click(`form#${AJAX_FORM_ID} button[type="submit"]`);
+
+      const banner = page.locator('#rwmb-validation-message');
+      await expect(banner).toHaveCount(1);
+      await expect(banner).toHaveAttribute('class', ERROR_BANNER_CLASS);
+      await expect(banner.locator('> p')).toHaveText(ERROR_TEXT);
+    });
+
+    test('client-rendered success banner matches the server-rendered one', async ({
+      page,
+    }) => {
+      const marker = uniqueMarker('compat-ajax-banner');
+
+      await page.goto(AJAX_PAGE_PATH);
+      await page.fill('input[name="oriel[email]"]', `${marker}@example.test`);
+      await page.fill('input[name="oriel[message]"]', marker);
+      await page.click(`form#${AJAX_FORM_ID} button[type="submit"]`);
+
+      const banner = page.locator('.oriel-form__message--success');
+      await expect(banner).toHaveAttribute('class', SUCCESS_BANNER_CLASS);
+      expect(await banner.getAttribute('id')).toBeNull();
+      await expect(banner.locator('> p')).toHaveText(
+        `Thanks — your ${AJAX_FORM_ID} submission was received.`,
+      );
+    });
+
+    test('repeat AJAX submissions leave exactly one banner', async ({
+      page,
+    }) => {
+      const marker = uniqueMarker('compat-ajax-repeat');
+      const submit = `form#${AJAX_FORM_ID} button[type="submit"]`;
+      const banners = page.locator('.oriel-form__message');
+
+      await page.goto(AJAX_PAGE_PATH);
+
+      // Two failed submits in a row: the clear-existing step must still find
+      // the previous banner by Oriel's class despite the appended tokens.
+      await page.click(submit);
+      await expect(banners).toHaveCount(1);
+      await page.click(submit);
+      await expect(banners).toHaveCount(1);
+
+      // And a success replaces the error rather than joining it.
+      await page.fill('input[name="oriel[email]"]', `${marker}@example.test`);
+      await page.fill('input[name="oriel[message]"]', marker);
+      await page.click(submit);
+
+      await expect(banners).toHaveCount(1);
+      await expect(banners).toHaveAttribute('class', SUCCESS_BANNER_CLASS);
+    });
   });
 
   test('notification email reaches the compat recipient', async ({ page }) => {

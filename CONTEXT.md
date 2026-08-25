@@ -69,6 +69,10 @@ _Avoid_: session, flash data, stored state
 The client-side recovery of non-AJAX feedback — errors, submitted values, confirmation — when the served page came from a cache and PHP never rendered it. Triggered by a feedback query arg in the browser's URL when the form's markup shows no feedback.
 _Avoid_: rehydration, client-side fallback
 
+**Message banner**:
+The form-level success or error notice shown above the form — one per submission outcome, distinct from a field's inline error. Built by two surfaces that must agree: the server render, and oriel.js for an AJAX submission. Its class and attributes are filtered once server-side and handed to the client, so a compat mode maps them in one place.
+_Avoid_: notice, flash message, alert
+
 **Security check**:
 A pre-validation inspection of a submission that either passes or returns a rejection message. Built-ins: honeypot, rate limit, timing, nonce. Distinct from validation — a failed check rejects the submission wholesale with one generic message; validation produces per-field errors.
 

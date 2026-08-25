@@ -171,6 +171,24 @@ add_filter('oriel_forms', function (array $forms): array {
         ],
     ];
 
+    // Same compat config as compat_tghpmb but AJAX, so the specs can compare
+    // the banner oriel.js builds against the one PHP renders.
+    $forms['compat_tghpmb_ajax'] = [
+        'title'   => 'Compat tghpmb (AJAX)',
+        'options' => [
+            'ajax'          => true,
+            'compat'        => 'tghpmb',
+            'compat_prefix' => '_tghptest_',
+            'submit_class'  => 'rwmb-button button button--blue-dark',
+            'confirmation'  => 'Thanks — your compat_tghpmb_ajax submission was received.',
+            'email'         => ['email' => 'compat_tghpmb_ajax@example.test', 'title' => 'Oriel Test: compat_tghpmb_ajax'],
+        ],
+        'fields' => [
+            ['id' => 'email',   'name' => 'Email',   'type' => 'email', 'required' => true, 'email' => true, 'placeholder' => 'Email'],
+            ['id' => 'message', 'name' => 'Message', 'type' => 'text',  'required' => true, 'email' => true, 'placeholder' => 'Message'],
+        ],
+    ];
+
     $forms['captcha_turnstile'] = [
         'title'   => 'Captcha Turnstile',
         'options' => [

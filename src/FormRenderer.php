@@ -74,6 +74,10 @@ class FormRenderer
 
         $wrapperId = apply_filters('oriel_form_wrapper_id', 'oriel-' . esc_attr($formId), $formId, $this->config);
 
+        // Banner class/attrs per message type. Resolved once: the server-side
+        // banners below and the copy handed to oriel.js must agree.
+        $banners = $this->getMessageBanners();
+
         // Start building HTML.
         $html = '<div';
 
@@ -81,7 +85,11 @@ class FormRenderer
             $html .= ' id="' . esc_attr($wrapperId) . '"';
         }
 
-        $html .= ' class="' . $wrapperClass . '">';
+        // data-oriel-form-wrapper marks the wrapper for oriel.js whatever the
+        // class and id filters have done to it — it is where AJAX banners get
+        // inserted, and compat modes leave neither class nor id intact.
+        $html .= ' class="' . $wrapperClass . '"';
+        $html .= ' data-oriel-form-wrapper="' . esc_attr($formId) . '">';
 
         // Optional title from args.
         if (!empty($this->args['title'])) {
@@ -92,18 +100,15 @@ class FormRenderer
         // Success message when ?oriel-submitted={formId} is present.
         if ($this->isSubmitted()) {
             $confirmation = $options['confirmation'] ?? 'Your submission has been received.';
-            $successClass = apply_filters('oriel_form_message_class', 'oriel-form__message oriel-form__message--success', $formId, 'success');
-            $html .= '<div class="' . $successClass . '">';
-            $html .= esc_html($confirmation);
-            $html .= '</div>';
+            $html .= $this->renderMessageBanner($banners['success'], esc_html($confirmation));
         }
 
         // Error message when ?oriel-errors={formId} is present.
         if ($this->hasErrors()) {
-            $errorClass = apply_filters('oriel_form_message_class', 'oriel-form__message oriel-form__message--error', $formId, 'error');
-            $html .= '<div class="' . $errorClass . '">';
-            $html .= 'There were errors with your submission. Please correct them and try again.';
-            $html .= '</div>';
+            $html .= $this->renderMessageBanner(
+                $banners['error'],
+                'There were errors with your submission. Please correct them and try again.'
+            );
         }
 
         $html .= apply_filters('oriel_form_before', '', $formId, $this->config);
@@ -131,12 +136,16 @@ class FormRenderer
 
         // JS hooks. data-oriel-form marks the form for oriel.js whatever the
         // class filters have done to it; the has-value classes ride along so a
-        // compat mode can swap them for the naming its stylesheet expects.
+        // compat mode can swap them for the naming its stylesheet expects, and
+        // the message banner class/attrs likewise, so a banner oriel.js builds
+        // for the AJAX path is identical to one PHP would have rendered.
         $hasValueClasses = $this->getHasValueClasses($formId);
 
         $html .= ' data-oriel-form="' . esc_attr($formId) . '"';
         $html .= ' data-oriel-has-value-input="' . esc_attr($hasValueClasses['input']) . '"';
         $html .= ' data-oriel-has-value-field="' . esc_attr($hasValueClasses['field']) . '"';
+        // JSON_FORCE_OBJECT so an empty attrs map encodes as {} rather than [].
+        $html .= ' data-oriel-messages="' . esc_attr(wp_json_encode($banners, JSON_FORCE_OBJECT)) . '"';
 
         $html .= $this->renderAttributes($formElementAttrs);
         $html .= '>';
@@ -296,6 +305,49 @@ class FormRenderer
         $html .= ' name="' . esc_attr($name) . '"';
         $html .= ' value="' . esc_attr(wp_create_nonce($action)) . '"';
         $html .= ' />';
+
+        return $html;
+    }
+
+    /**
+     * The class list and attributes each form-level message banner carries.
+     * Both surfaces that build a banner — this renderer and oriel.js, which
+     * receives this via data-oriel-messages — resolve it from here, so a
+     * compat mode maps it in one place.
+     *
+     * @return array<string, array{class: string, attrs: array<string, string>}>
+     */
+    private function getMessageBanners(): array
+    {
+        $banners = [];
+
+        foreach (['success', 'error'] as $type) {
+            $banners[$type] = [
+                'class' => apply_filters(
+                    'oriel_form_message_class',
+                    'oriel-form__message oriel-form__message--' . $type,
+                    $this->formId,
+                    $type
+                ),
+                'attrs' => apply_filters('oriel_form_message_attrs', [], $this->formId, $this->config, $type),
+            ];
+        }
+
+        return $banners;
+    }
+
+    /**
+     * Render one form-level message banner. $text arrives already escaped —
+     * the caller decides, since the confirmation is developer-supplied and the
+     * error string is a literal.
+     *
+     * @param array{class: string, attrs: array<string, string>} $banner
+     */
+    private function renderMessageBanner(array $banner, string $text): string
+    {
+        $html = '<div class="' . $banner['class'] . '"';
+        $html .= $this->renderAttributes($banner['attrs']);
+        $html .= '><p>' . $text . '</p></div>';
 
         return $html;
     }

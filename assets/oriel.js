@@ -198,7 +198,10 @@
 
     const form = e.currentTarget;
     const ajaxUrl = form.getAttribute('data-oriel-ajax');
-    const wrapper = form.closest('.oriel-form');
+    // The class is the fallback for HTML cached before the marker existed —
+    // exactly ADR-0009's stale-page case, where losing the wrapper would mean
+    // losing all AJAX feedback silently.
+    const wrapper = form.closest('[data-oriel-form-wrapper], .oriel-form');
     const submitBtn = form.querySelector('[type="submit"]');
 
     // Prevent double submit.
@@ -285,6 +288,9 @@
 
   /**
    * Clear any existing form-level messages.
+   *
+   * Keyed on Oriel's own class, which every banner keeps: a compat mode
+   * appends its selectors to this one rather than replacing it.
    */
   function clearMessages(wrapper) {
     if (!wrapper) {
@@ -316,16 +322,62 @@
   }
 
   /**
-   * Show a form-level message.
+   * The class list and attributes a message banner of this type carries, as
+   * the server resolved them (a compat mode filters them server-side, so the
+   * mapping lives there and not here). Falls back to Oriel's own defaults if
+   * the attribute is missing or unparseable.
+   */
+  function messageConfig(form, type) {
+    const fallback = {
+      class: `oriel-form__message oriel-form__message--${type}`,
+      attrs: {},
+    };
+
+    if (!form || !form.dataset.orielMessages) {
+      return fallback;
+    }
+
+    let config;
+
+    try {
+      config = JSON.parse(form.dataset.orielMessages)[type];
+    } catch (err) {
+      return fallback;
+    }
+
+    if (!config) {
+      return fallback;
+    }
+
+    // ?? not ||, so a filter that deliberately emptied the class list gets the
+    // same empty class here as it does server-side.
+    return {
+      class: config.class ?? fallback.class,
+      attrs: config.attrs ?? {},
+    };
+  }
+
+  /**
+   * Show a form-level message, structurally identical to the banner PHP
+   * renders for the same form and type — same classes, attributes, and <p>.
    */
   function showMessage(wrapper, form, text, type) {
     if (!wrapper) {
       return;
     }
 
+    const config = messageConfig(form, type);
+
     const div = document.createElement('div');
-    div.className = `oriel-form__message oriel-form__message--${type}`;
-    div.textContent = text;
+    div.className = config.class;
+
+    for (const [name, value] of Object.entries(config.attrs)) {
+      div.setAttribute(name, value);
+    }
+
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
+    div.appendChild(paragraph);
 
     wrapper.insertBefore(div, form);
   }

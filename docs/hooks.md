@@ -29,6 +29,7 @@ All hooks pass `$formId` and/or `$config` (the form configuration array) unless 
 | `oriel_form_element_id`           | filter | `string` | `$id, $formId, $config`    | `<form>` element id (default `oriel-form-{formId}`). Return empty to omit.                       |
 | `oriel_form_element_attrs`        | filter | `array`  | `$attrs, $formId, $config` | Extra attributes on `<form>` (default `['novalidate' => 'novalidate', 'autocomplete' => 'off']`) |
 | `oriel_form_fields_wrapper_attrs` | filter | `array`  | `$attrs, $formId, $config` | Extra attributes on fields wrapper div (default `[]`)                                            |
+| `oriel_form_message_attrs`        | filter | `array`  | `$attrs, $formId, $config, $type` | Extra attributes on the form-level message div (default `[]`). `$type` is `'success'` or `'error'`. |
 
 #### Form CSS Classes
 
@@ -44,6 +45,8 @@ All hooks pass `$formId` and/or `$config` (the form configuration array) unless 
 | `oriel_form_submit_inner_class`   | filter | `string` | `$class, $formId, $config` | Submit button inner wrapper class (default `oriel-form__submit-input`) |
 | `oriel_form_toggle_class`         | filter | `string` | `$class, $formId`          | Toggle button class (when using `hide` option)                         |
 | `oriel_form_hidden_class`         | filter | `string` | `$class, $formId`          | Hidden form wrapper class (when using `hide` option)                   |
+
+`oriel_form_message_class` and `oriel_form_message_attrs` apply to both banner surfaces: the server-side render and the one `oriel.js` builds for an AJAX submission. Their resolved values ride to the client on the form's `data-oriel-messages` attribute, so a banner is identical whichever surface produced it. Append to the incoming class rather than replacing it if you want the bundled JS to keep clearing previous banners.
 
 #### Form Content Insertion
 

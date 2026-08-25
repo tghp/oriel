@@ -26,6 +26,29 @@ test.describe('non-ajax submission flow', () => {
     await expect(page.locator(EMAIL_ERROR)).toHaveText('Email is required.');
   });
 
+  /**
+   * The banner's default shape (issue #13): a non-compat form gained the <p>
+   * wrapper and nothing else — no extra classes, no id. Only compat mode adds
+   * those, and this is the guard that it stayed opt-in.
+   */
+  test('error banner wraps its text in a <p> and takes on nothing else', async ({
+    page,
+  }) => {
+    await page.goto('/kitchen-sink/');
+    await page.click(`${FORM} [type="submit"]`);
+    await expect(page).toHaveURL(/oriel-errors=kitchen_sink/);
+
+    const banner = page.locator('.oriel-form__message--error');
+    await expect(banner).toHaveAttribute(
+      'class',
+      'oriel-form__message oriel-form__message--error',
+    );
+    expect(await banner.getAttribute('id')).toBeNull();
+    await expect(banner.locator('> p')).toHaveText(
+      'There were errors with your submission. Please correct them and try again.',
+    );
+  });
+
   test('error state is read once — reloading shows a plain form', async ({
     page,
     context,

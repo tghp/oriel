@@ -63,6 +63,8 @@ class TghpmbCompat
         add_filter('oriel_form_fields_wrapper_class', [$this, 'filterFieldsWrapperClass'], 10, 3);
         add_filter('oriel_form_fields_wrapper_attrs', [$this, 'filterFieldsWrapperAttrs'], 10, 3);
         add_filter('oriel_has_value_classes', [$this, 'filterHasValueClasses'], 10, 3);
+        add_filter('oriel_form_message_class', [$this, 'filterMessageClass'], 10, 3);
+        add_filter('oriel_form_message_attrs', [$this, 'filterMessageAttrs'], 10, 4);
 
         // Field-level.
         add_filter('oriel_field_wrapper_class', [$this, 'filterFieldWrapperClass'], 10, 3);
@@ -171,6 +173,44 @@ class TghpmbCompat
             'input' => 'has-value',
             'field' => 'has-value',
         ];
+    }
+
+    /**
+     * The form-level banner. Alone among the compat callbacks this *appends*
+     * rather than replaces: Oriel's own classes are load-bearing (the bundled
+     * JS clears previous banners by `.oriel-form__message`), and for the
+     * consuming stylesheet appending is CSS-equivalent to substituting.
+     *
+     * `is-dismissible` is inert by design — in Meta Box's frontend output
+     * nothing acted on it either, since the dismiss button comes from
+     * wp-admin's JS, which never runs on the frontend. It is carried for
+     * stylesheets that target it, not for behavior.
+     */
+    public function filterMessageClass(string $class, string $formId, string $type): string
+    {
+        if (!$this->isCompat($formId)) {
+            return $class;
+        }
+
+        $compat = $type === 'error'
+            ? 'notice notice-error is-dismissible'
+            : 'rwmb-confirmation';
+
+        return trim($class . ' ' . $compat);
+    }
+
+    /**
+     * Meta Box gave only the validation banner an id; the confirmation had none.
+     */
+    public function filterMessageAttrs(array $attrs, string $formId, array $config, string $type): array
+    {
+        if (!$this->isCompat($formId) || $type !== 'error') {
+            return $attrs;
+        }
+
+        $attrs['id'] = 'rwmb-validation-message';
+
+        return $attrs;
     }
 
     // ── Field-level ─────────────────────────────────────────────────
