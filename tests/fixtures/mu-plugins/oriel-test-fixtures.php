@@ -155,19 +155,23 @@ add_filter('oriel_forms', function (array $forms): array {
         ],
     ];
 
+    // `class` on the form and on the message field are here on purpose: compat
+    // appends its Meta Box tokens, so developer-supplied classes must survive
+    // into compat output too.
     $forms['compat_tghpmb'] = [
         'title'   => 'Compat tghpmb',
         'options' => [
             'ajax'          => false,
             'compat'        => 'tghpmb',
             'compat_prefix' => '_tghptest_',
+            'class'         => 'contact-block',
             'submit_class'  => 'rwmb-button button button--blue-dark',
             'confirmation'  => 'Thanks — your compat_tghpmb submission was received.',
             'email'         => ['email' => 'compat_tghpmb@example.test', 'title' => 'Oriel Test: compat_tghpmb'],
         ],
         'fields' => [
             ['id' => 'email',   'name' => 'Email',   'type' => 'email', 'required' => true, 'email' => true, 'placeholder' => 'Email'],
-            ['id' => 'message', 'name' => 'Message', 'type' => 'text',  'required' => true, 'email' => true, 'placeholder' => 'Message'],
+            ['id' => 'message', 'name' => 'Message', 'type' => 'text',  'required' => true, 'email' => true, 'placeholder' => 'Message', 'class' => 'message-field'],
         ],
     ];
 

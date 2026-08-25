@@ -85,7 +85,7 @@ _Avoid_: meta box (the WordPress mechanism, not the concept), submission editor 
 ### Compat
 
 **Compat mode**:
-Per-form emulation of another form plugin's DOM structure and class names, so CSS written for that plugin applies unchanged. Enabled with the `compat` form option; `tghpmb` is the only built-in mode.
+Per-form emulation of another form plugin's DOM structure and class names, so CSS written for that plugin applies unchanged. Its class names are added alongside Oriel's rather than in place of them (ADR-0008), so compat output is a superset. Enabled with the `compat` form option; `tghpmb` is the only built-in mode.
 
 **Compat prefix**:
 The per-form field-name prefix (e.g. `_tghpcontact_`) a compat mode uses to reproduce the emulated plugin's element IDs and `aria-labelledby` targets.

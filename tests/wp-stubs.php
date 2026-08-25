@@ -129,6 +129,13 @@ if (! function_exists('nocache_headers')) {
     }
 }
 
+if (! function_exists('esc_attr')) {
+    function esc_attr(string $text): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+    }
+}
+
 if (! function_exists('is_ssl')) {
     function is_ssl(): bool
     {

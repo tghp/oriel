@@ -46,7 +46,9 @@ All hooks pass `$formId` and/or `$config` (the form configuration array) unless 
 | `oriel_form_toggle_class`         | filter | `string` | `$class, $formId`          | Toggle button class (when using `hide` option)                         |
 | `oriel_form_hidden_class`         | filter | `string` | `$class, $formId`          | Hidden form wrapper class (when using `hide` option)                   |
 
-`oriel_form_message_class` and `oriel_form_message_attrs` apply to both banner surfaces: the server-side render and the one `oriel.js` builds for an AJAX submission. Their resolved values ride to the client on the form's `data-oriel-messages` attribute, so a banner is identical whichever surface produced it. Append to the incoming class rather than replacing it if you want the bundled JS to keep clearing previous banners.
+**Class filters: append, don't replace.** Every class filter — form-level and field-level — hands you the class list Oriel built. Return `trim($class . ' your-class')` rather than a fresh string: Oriel's own `oriel-*` classes are what the bundled JS hooks onto (`.oriel-form__message` to clear a previous banner, `.oriel-field--{inputId}` to flag a field error), and a superset is CSS-equivalent to a substitution for your own stylesheet. `tghpmb` compat mode appends throughout for exactly this reason — see [compat mode](compat-mode.md).
+
+`oriel_form_message_class` and `oriel_form_message_attrs` apply to both banner surfaces: the server-side render and the one `oriel.js` builds for an AJAX submission. Their resolved values ride to the client on the form's `data-oriel-messages` attribute, so a banner is identical whichever surface produced it.
 
 #### Form Content Insertion
 

@@ -3,8 +3,9 @@
 use Oriel\Compat\TghpmbCompat;
 
 /**
- * The form-level message banner under tghpmb compat. Alone among the compat
- * callbacks these append rather than replace — see docs/compat-mode.md for why.
+ * The form-level message banner under tghpmb compat. Appends like every other
+ * class callback (see TghpmbCompatClassTest), but carries an id the others
+ * don't — hence its own file.
  */
 const BANNER_COMPAT_FORMS = [
     'contact' => ['options' => ['compat' => 'tghpmb']],

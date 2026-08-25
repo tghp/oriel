@@ -36,6 +36,23 @@ class TghpmbCompat
     }
 
     /**
+     * Append compat tokens to the class list Oriel built, rather than
+     * replacing it.
+     *
+     * Compat output is a *superset* of Oriel's own classes (ADR-0008). Oriel's
+     * `oriel-*` classes are what the bundled JS and the e2e suite hook onto, so
+     * dropping them would force every hook to be re-plumbed through data
+     * attributes or duplicated per compat mode. For the consuming stylesheet
+     * appending is CSS-equivalent to substituting — every Meta-Box-era selector
+     * still matches — and it means developer-supplied `class` values survive
+     * into compat output too.
+     */
+    private function append(string $class, string $compat): string
+    {
+        return trim($class . ' ' . $compat);
+    }
+
+    /**
      * Get the tghpmb field prefix for a form.
      * Falls back to '_tghp{formId}_' if not explicitly set.
      */
@@ -70,7 +87,9 @@ class TghpmbCompat
         add_filter('oriel_field_wrapper_class', [$this, 'filterFieldWrapperClass'], 10, 3);
         add_filter('oriel_field_label_wrapper_class', [$this, 'filterLabelWrapperClass'], 10, 3);
         add_filter('oriel_field_label_wrapper_attrs', [$this, 'filterLabelWrapperAttrs'], 10, 3);
-        add_filter('oriel_field_label_class', [$this, 'filterLabelClass'], 10, 3);
+        // No oriel_field_label_class callback: Meta Box's <label> carried no
+        // class of its own, so there is nothing to append and Oriel's own class
+        // rides through untouched. The absence is the behavior, not a gap.
         add_filter('oriel_field_required_class', [$this, 'filterRequiredClass'], 10, 3);
         add_filter('oriel_field_input_wrapper_class', [$this, 'filterInputWrapperClass'], 10, 3);
         add_filter('oriel_field_input_class', [$this, 'filterInputClass'], 10, 3);
@@ -109,9 +128,16 @@ class TghpmbCompat
             return $class;
         }
 
-        return 'tghpform tghpform--' . esc_attr($formId);
+        return $this->append($class, 'tghpform tghpform--' . esc_attr($formId));
     }
 
+    /**
+     * The wrapper id goes, and stays gone: Meta Box emitted no id on this
+     * element, and a stylesheet written against it could target `#oriel-{id}`
+     * only by accident. Unlike a class, an id can't be appended to — so
+     * anything that needs a handle here uses `data-oriel-form-wrapper`, which
+     * the renderer always emits (oriel.js's scroll-on-load does exactly that).
+     */
     public function filterWrapperId(string $id, string $formId, array $config): string
     {
         if (!$this->isCompat($formId)) {
@@ -127,7 +153,7 @@ class TghpmbCompat
             return $class;
         }
 
-        return 'rwmb-form mbfs-form';
+        return $this->append($class, 'rwmb-form mbfs-form');
     }
 
     public function filterFormElementId(string $id, string $formId, array $config): string
@@ -145,7 +171,7 @@ class TghpmbCompat
             return $class;
         }
 
-        return 'rwmb-form-fields form';
+        return $this->append($class, 'rwmb-form-fields form');
     }
 
     public function filterFieldsWrapperAttrs(array $attrs, string $formId, array $config): array
@@ -162,6 +188,7 @@ class TghpmbCompat
     /**
      * tghp-mb-contact used a bare `has-value` on both the input and the
      * .rwmb-field wrapper, and the theme's floating-label CSS still targets it.
+     * Two tokens per slot once appended; oriel.js splits these on whitespace.
      */
     public function filterHasValueClasses(array $classes, string $formId, array $config): array
     {
@@ -170,21 +197,16 @@ class TghpmbCompat
         }
 
         return [
-            'input' => 'has-value',
-            'field' => 'has-value',
+            'input' => $this->append($classes['input'] ?? '', 'has-value'),
+            'field' => $this->append($classes['field'] ?? '', 'has-value'),
         ];
     }
 
     /**
-     * The form-level banner. Alone among the compat callbacks this *appends*
-     * rather than replaces: Oriel's own classes are load-bearing (the bundled
-     * JS clears previous banners by `.oriel-form__message`), and for the
-     * consuming stylesheet appending is CSS-equivalent to substituting.
-     *
-     * `is-dismissible` is inert by design — in Meta Box's frontend output
-     * nothing acted on it either, since the dismiss button comes from
-     * wp-admin's JS, which never runs on the frontend. It is carried for
-     * stylesheets that target it, not for behavior.
+     * The form-level banner. `is-dismissible` is inert by design — in Meta
+     * Box's frontend output nothing acted on it either, since the dismiss
+     * button comes from wp-admin's JS, which never runs on the frontend. It is
+     * carried for stylesheets that target it, not for behavior.
      */
     public function filterMessageClass(string $class, string $formId, string $type): string
     {
@@ -196,7 +218,7 @@ class TghpmbCompat
             ? 'notice notice-error is-dismissible'
             : 'rwmb-confirmation';
 
-        return trim($class . ' ' . $compat);
+        return $this->append($class, $compat);
     }
 
     /**
@@ -224,13 +246,13 @@ class TghpmbCompat
         $type = $this->aliasType($field['type'] ?? 'text');
         $fieldId = $field['id'] ?? '';
 
-        $classes = 'rwmb-field rwmb-' . esc_attr($type) . '-wrapper field-' . esc_attr($fieldId);
+        $compat = 'rwmb-field rwmb-' . esc_attr($type) . '-wrapper field-' . esc_attr($fieldId);
 
         if (!empty($field['required'])) {
-            $classes .= ' required';
+            $compat .= ' required';
         }
 
-        return $classes;
+        return $this->append($class, $compat);
     }
 
     public function filterLabelWrapperClass(string $class, array $field, string $formId): string
@@ -239,7 +261,7 @@ class TghpmbCompat
             return $class;
         }
 
-        return 'rwmb-label';
+        return $this->append($class, 'rwmb-label');
     }
 
     public function filterLabelWrapperAttrs(array $attrs, array $field, string $formId): array
@@ -255,22 +277,13 @@ class TghpmbCompat
         return $attrs;
     }
 
-    public function filterLabelClass(string $class, array $field, string $formId): string
-    {
-        if (!$this->isCompat($formId)) {
-            return $class;
-        }
-
-        return '';
-    }
-
     public function filterRequiredClass(string $class, array $field, string $formId): string
     {
         if (!$this->isCompat($formId)) {
             return $class;
         }
 
-        return 'rwmb-required';
+        return $this->append($class, 'rwmb-required');
     }
 
     public function filterInputWrapperClass(string $class, array $field, string $formId): string
@@ -279,7 +292,7 @@ class TghpmbCompat
             return $class;
         }
 
-        return 'rwmb-input';
+        return $this->append($class, 'rwmb-input');
     }
 
     public function filterInputClass(string $class, array $field, string $formId): string
@@ -290,7 +303,7 @@ class TghpmbCompat
 
         $type = $this->aliasType($field['type'] ?? 'text');
 
-        return 'rwmb-' . esc_attr($type);
+        return $this->append($class, 'rwmb-' . esc_attr($type));
     }
 
     public function filterInputAttrs(array $attrs, array $field, string $formId): array
@@ -314,7 +327,7 @@ class TghpmbCompat
             return $class;
         }
 
-        return 'rwmb-field rwmb-button-wrapper rwmb-form-submit';
+        return $this->append($class, 'rwmb-field rwmb-button-wrapper rwmb-form-submit');
     }
 
     public function filterSubmitInnerClass(string $class, string $formId, array $config): string
@@ -323,7 +336,7 @@ class TghpmbCompat
             return $class;
         }
 
-        return 'rwmb-input';
+        return $this->append($class, 'rwmb-input');
     }
 
     public function filterSubmitButtonAttrs(array $attrs, string $formId, array $config): array

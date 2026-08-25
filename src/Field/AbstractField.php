@@ -40,8 +40,8 @@ abstract class AbstractField implements FieldInterface
 
         $inputWrapperClass = apply_filters('oriel_field_input_wrapper_class', 'oriel-field__input', $field, $formId);
 
-        // data-oriel-field is oriel.js's handle on the wrapper — the class is
-        // fair game for compat modes to rewrite, this isn't.
+        // data-oriel-field is oriel.js's handle on the wrapper — the class list
+        // is a compat mode's to add to, this isn't.
         $html = '<div class="' . $classes . '" data-oriel-field="' . esc_attr($id) . '">';
         $html .= $this->renderLabel($field, $formId);
         $html .= '<div class="' . $inputWrapperClass . '">';

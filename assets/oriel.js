@@ -108,6 +108,30 @@
   window.orielCaptchaReady = renderCaptchaWidgets;
 
   /**
+   * The wrapper element for a form id.
+   *
+   * The marker attribute is the handle, since a compat mode may have emptied
+   * the wrapper id. Matched by comparing attribute values rather than by
+   * building a selector out of the id: the only caller takes it from a query
+   * arg, and an unbalanced quote there would make querySelector throw and take
+   * the rest of init() down with it.
+   *
+   * The id lookup is the fallback for HTML cached before the marker existed —
+   * the same ADR-0009 stale-page case handleAjaxSubmit guards against.
+   */
+  function findFormWrapper(formId) {
+    const wrappers = document.querySelectorAll('[data-oriel-form-wrapper]');
+
+    for (const wrapper of wrappers) {
+      if (wrapper.dataset.orielFormWrapper === formId) {
+        return wrapper;
+      }
+    }
+
+    return document.getElementById(`oriel-${formId}`);
+  }
+
+  /**
    * Scroll-to-form on page load.
    *
    * Checks for ?oriel-errors={id} or ?oriel-submitted={id} query params.
@@ -121,7 +145,7 @@
       return;
     }
 
-    const wrapper = document.getElementById(`oriel-${targetId}`);
+    const wrapper = findFormWrapper(targetId);
 
     if (!wrapper) {
       return;

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { normalizeFormHtml } from '../support/html';
+import { expectScrolledToForm, giveScrollHeadroom } from '../support/scroll';
 import { uniqueMarker } from '../support/markers';
 import { waitForMessage } from '../support/mailpit';
 import { findSubmissionMeta } from '../support/wp';
@@ -11,20 +12,26 @@ import { findSubmissionMeta } from '../support/wp';
  * HTML must keep matching the selectors that existing Meta-Box-era
  * stylesheets target. Every transformation asserted below comes from
  * src/Compat/TghpmbCompat.php; the fixture form is `compat_tghpmb`
- * (compat_prefix `_tghptest_`, fields: email `email` + text `message`,
- * both required).
+ * (compat_prefix `_tghptest_`, form class `contact-block`, fields: email
+ * `email` + text `message` — the latter classed `message-field` — both
+ * required).
+ *
+ * Compat *appends* its Meta Box tokens to Oriel's own rather than replacing
+ * them (ADR-0008), so every class assertion below is a superset: Oriel's
+ * tokens first, then any developer-supplied class, then the compat tokens.
+ * The exact-value assertions are deliberate — they are the contract
+ * documentation for compat mode, so they get updated, never loosened.
  */
 
 const FORM_ID = 'compat_tghpmb';
 const PAGE_PATH = '/compat-tghpmb/';
 const COMPAT_PREFIX = '_tghptest_';
 
-// The AJAX twin of the fixture form, for the client-rendered banner cases.
+// The AJAX twin of the fixture form, for the client-rendered banner and
+// field-error cases. Same compat config, no developer-supplied classes.
 const AJAX_FORM_ID = 'compat_tghpmb_ajax';
 const AJAX_PAGE_PATH = '/compat-tghpmb-ajax/';
 
-// The banner appends compat tokens rather than replacing Oriel's own — see
-// docs/compat-mode.md for why.
 const ERROR_BANNER_CLASS =
   'oriel-form__message oriel-form__message--error notice notice-error is-dismissible';
 const SUCCESS_BANNER_CLASS =
@@ -127,41 +134,60 @@ test.describe('tghpmb compat mode', () => {
   }) => {
     await page.goto(PAGE_PATH);
 
-    // Outer wrapper: oriel-form classes replaced wholesale, wrapper id
-    // removed (filterWrapperId returns '').
+    // Outer wrapper: Oriel's classes, the form's `class` option, then the
+    // tghpform tokens. The wrapper id goes (filterWrapperId returns '') —
+    // an id can't be appended to, so oriel.js uses the marker attribute.
     const wrapper = page.locator('div.tghpform');
     await expect(wrapper).toHaveCount(1);
     await expect(wrapper).toHaveAttribute(
       'class',
-      `tghpform tghpform--${FORM_ID}`,
+      `oriel-form oriel-form--${FORM_ID} contact-block tghpform tghpform--${FORM_ID}`,
     );
     expect(await wrapper.getAttribute('id')).toBeNull();
+    await expect(wrapper).toHaveAttribute('data-oriel-form-wrapper', FORM_ID);
 
-    // Form element: id becomes the bare form ID, class becomes Meta Box's.
+    // Form element: id becomes the bare form ID, Meta Box's classes append.
     const form = wrapper.locator(`form#${FORM_ID}`);
     await expect(form).toHaveCount(1);
-    await expect(form).toHaveAttribute('class', 'rwmb-form mbfs-form');
+    await expect(form).toHaveAttribute(
+      'class',
+      'oriel-form__form rwmb-form mbfs-form',
+    );
     await expect(form).toHaveAttribute('method', 'post');
+
+    // The has-value classes oriel.js applies carry both namings; it splits
+    // these attributes on whitespace.
+    await expect(form).toHaveAttribute(
+      'data-oriel-has-value-input',
+      'oriel-has-value has-value',
+    );
+    await expect(form).toHaveAttribute(
+      'data-oriel-has-value-field',
+      'oriel-field--has-value has-value',
+    );
 
     // Fields wrapper: rwmb classes plus the form_{id} id attribute.
     const fieldsWrapper = form.locator(`div#form_${FORM_ID}`);
     await expect(fieldsWrapper).toHaveAttribute(
       'class',
-      'rwmb-form-fields form',
+      'oriel-form__fields rwmb-form-fields form',
     );
 
     // Per-field wrappers: rwmb-field + type-specific rwmb-{type}-wrapper +
-    // field-{id} + required (both fixture fields are required).
+    // field-{id} + required (both fixture fields are required). The message
+    // field's `class` sits between Oriel's tokens and the compat ones.
     const emailField = fieldsWrapper.locator('.field-email');
     await expect(emailField).toHaveAttribute(
       'class',
-      'rwmb-field rwmb-email-wrapper field-email required',
+      'oriel-field oriel-field--email oriel-field--oriel_email'
+        + ' rwmb-field rwmb-email-wrapper field-email required',
     );
 
     const messageField = fieldsWrapper.locator('.field-message');
     await expect(messageField).toHaveAttribute(
       'class',
-      'rwmb-field rwmb-text-wrapper field-message required',
+      'oriel-field oriel-field--text oriel-field--oriel_message message-field'
+        + ' rwmb-field rwmb-text-wrapper field-message required',
     );
 
     const perField = [
@@ -174,23 +200,38 @@ test.describe('tghpmb compat mode', () => {
       // points at.
       const labelWrapper = field.locator('div.rwmb-label');
       await expect(labelWrapper).toHaveAttribute(
+        'class',
+        'oriel-field__label-wrapper rwmb-label',
+      );
+      await expect(labelWrapper).toHaveAttribute(
         'id',
         `${COMPAT_PREFIX}${fieldId}-label`,
       );
 
-      // The label itself loses its oriel class (filterLabelClass → '').
+      // Meta Box's label carried no class of its own, so there is nothing to
+      // append and Oriel's own rides through unchanged.
       const label = labelWrapper.locator('label');
-      await expect(label).toHaveAttribute('class', '');
+      await expect(label).toHaveAttribute('class', 'oriel-field__label');
       await expect(label).toHaveAttribute('for', `oriel_${fieldId}`);
 
-      // Required marker becomes rwmb-required.
-      await expect(label.locator('span.rwmb-required')).toHaveText('*');
-
-      // Input wrapper is rwmb-input; input gets the type class and the
-      // compat-prefixed aria-labelledby.
-      const input = field.locator(
-        `div.rwmb-input > input[name="oriel[${fieldId}]"]`,
+      // Required marker gains rwmb-required.
+      const required = label.locator('span.rwmb-required');
+      await expect(required).toHaveText('*');
+      await expect(required).toHaveAttribute(
+        'class',
+        'oriel-field__required rwmb-required',
       );
+
+      // Input wrapper gains rwmb-input; the input gets the type class (Oriel
+      // gives the input element no class of its own) and the compat-prefixed
+      // aria-labelledby.
+      const inputWrapper = field.locator('div.rwmb-input');
+      await expect(inputWrapper).toHaveAttribute(
+        'class',
+        'oriel-field__input rwmb-input',
+      );
+
+      const input = inputWrapper.locator(`input[name="oriel[${fieldId}]"]`);
       await expect(input).toHaveAttribute('class', `rwmb-${type}`);
       await expect(input).toHaveAttribute('type', type);
       await expect(input).toHaveAttribute(
@@ -204,12 +245,16 @@ test.describe('tghpmb compat mode', () => {
     const submitWrapper = form.locator('div.rwmb-form-submit');
     await expect(submitWrapper).toHaveAttribute(
       'class',
-      'rwmb-field rwmb-button-wrapper rwmb-form-submit',
+      'oriel-form__submit rwmb-field rwmb-button-wrapper rwmb-form-submit',
     );
 
-    const submitButton = submitWrapper.locator(
-      'div.rwmb-input > button[type="submit"]',
+    const submitInner = submitWrapper.locator('div.rwmb-input');
+    await expect(submitInner).toHaveAttribute(
+      'class',
+      'oriel-form__submit-input rwmb-input',
     );
+
+    const submitButton = submitInner.locator('button[type="submit"]');
     await expect(submitButton).toHaveAttribute(
       'class',
       'rwmb-button button button--blue-dark',
@@ -313,6 +358,41 @@ test.describe('tghpmb compat mode', () => {
     const meta = findSubmissionMeta('_oriel_message', marker);
     expect(meta).not.toBeNull();
     expect(meta?.['_oriel_email']).toBe(email);
+  });
+
+  /**
+   * The two oriel.js behaviours that keying on `oriel-*` classes buys back
+   * (issue #14). Both were dead while compat replaced those classes.
+   */
+  test('AJAX validation errors flag the field wrapper', async ({ page }) => {
+    await page.goto(AJAX_PAGE_PATH);
+    // Both fields are required; an empty submit forces validation errors.
+    await page.click(`form#${AJAX_FORM_ID} button[type="submit"]`);
+
+    // oriel.js finds the wrapper by .oriel-field--{inputId} and adds
+    // .oriel-field--has-error to it; appending is what keeps that hook alive.
+    const emailField = page.locator(`form#${AJAX_FORM_ID} .field-email`);
+    await expect(emailField).toHaveAttribute(
+      'class',
+      'oriel-field oriel-field--email oriel-field--oriel_email'
+        + ' rwmb-field rwmb-email-wrapper field-email required'
+        + ' oriel-field--has-error',
+    );
+    await expect(
+      page.locator('.oriel-field__error[data-error-for="oriel_email"]'),
+    ).toHaveText('Email is required.');
+  });
+
+  test('a failed non-AJAX submit scrolls back to the form', async ({
+    page,
+  }) => {
+    await giveScrollHeadroom(page);
+
+    await page.goto(PAGE_PATH);
+    await page.click(`form#${FORM_ID} button[type="submit"]`);
+    await expect(page).toHaveURL(new RegExp(`oriel-errors=${FORM_ID}`));
+
+    await expectScrolledToForm(page);
   });
 
   /**

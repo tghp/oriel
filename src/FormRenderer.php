@@ -87,7 +87,8 @@ class FormRenderer
 
         // data-oriel-form-wrapper marks the wrapper for oriel.js whatever the
         // class and id filters have done to it — it is where AJAX banners get
-        // inserted, and compat modes leave neither class nor id intact.
+        // inserted and what scroll-on-load targets, and a compat mode empties
+        // the id (an id can't be appended to the way a class can).
         $html .= ' class="' . $wrapperClass . '"';
         $html .= ' data-oriel-form-wrapper="' . esc_attr($formId) . '">';
 
@@ -136,7 +137,7 @@ class FormRenderer
 
         // JS hooks. data-oriel-form marks the form for oriel.js whatever the
         // class filters have done to it; the has-value classes ride along so a
-        // compat mode can swap them for the naming its stylesheet expects, and
+        // compat mode can add the naming its stylesheet expects, and
         // the message banner class/attrs likewise, so a banner oriel.js builds
         // for the AJAX path is identical to one PHP would have rendered.
         $hasValueClasses = $this->getHasValueClasses($formId);

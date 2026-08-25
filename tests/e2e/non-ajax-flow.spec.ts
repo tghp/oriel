@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { uniqueMarker } from '../support/markers';
 import { createThrowawayUser, login } from '../support/login';
 import { STATE_COOKIE } from '../support/cookies';
+import { expectScrolledToForm, giveScrollHeadroom } from '../support/scroll';
 
 const FORM = 'form#oriel-form-kitchen_sink';
 const NAME_INPUT = 'input[name="oriel[name]"]';
@@ -47,6 +48,46 @@ test.describe('non-ajax submission flow', () => {
     await expect(banner.locator('> p')).toHaveText(
       'There were errors with your submission. Please correct them and try again.',
     );
+  });
+
+  /**
+   * The control for the compat spec's scroll case (issue #14): oriel.js
+   * scrolls back to the form after the error redirect. Compat mode empties the
+   * wrapper id, so this only stayed true because the lookup moved to the
+   * data-oriel-form-wrapper marker — and that only means something if the
+   * plain form scrolls too.
+   */
+  test('a failed submit scrolls back to the form', async ({ page }) => {
+    await giveScrollHeadroom(page);
+
+    await page.goto('/kitchen-sink/');
+    await page.click(`${FORM} [type="submit"]`);
+    await expect(page).toHaveURL(/oriel-errors=kitchen_sink/);
+
+    await expectScrolledToForm(page);
+  });
+
+  /**
+   * The wrapper lookup takes a form id straight from the feedback query arg, so
+   * a hostile value must not be able to break oriel.js. It resolves the wrapper
+   * by comparing attribute values rather than building a selector, because a
+   * stray quote in a selector throws and would take the rest of init() —
+   * toggles, AJAX binding, has-value — down with it.
+   */
+  test('a malformed feedback query arg leaves the page scripts working', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+
+    await page.goto('/kitchen-sink/?oriel-errors="');
+
+    // has-value binding is registered after the wrapper lookup, so it only
+    // responds here if init() got all the way through.
+    await page.fill(NAME_INPUT, 'still-alive');
+    await expect(page.locator(NAME_INPUT)).toHaveClass(/oriel-has-value/);
+
+    expect(pageErrors).toEqual([]);
   });
 
   test('error state is read once — reloading shows a plain form', async ({
