@@ -60,20 +60,28 @@ The `captcha` field type adds reCAPTCHA or Cloudflare Turnstile verification. Th
 ],
 ```
 
-| Key        | Description                                                         |
-| ---------- | ------------------------------------------------------------------- |
-| `id`       | Field identifier (user-chosen, used for error display targeting)    |
-| `type`     | Must be `'captcha'`                                                 |
-| `provider` | `'turnstile'` (Cloudflare) or `'recaptcha'` (Google reCAPTCHA v2)  |
-| `sitekey`  | Public site key (rendered client-side)                              |
-| `secret`   | Secret key (used server-side only for verification)                 |
-| `name`     | Optional label text (defaults to screen-reader-only "Verification") |
+| Key        | Description                                                                            |
+| ---------- | -------------------------------------------------------------------------------------- |
+| `id`       | Field identifier (user-chosen, used for error display targeting)                       |
+| `type`     | Must be `'captcha'`                                                                    |
+| `provider` | `'turnstile'` (Cloudflare), `'recaptcha'` (Google v2) or `'recaptcha_v3'` (Google v3) |
+| `sitekey`  | Public site key (rendered client-side)                                                 |
+| `secret`   | Secret key (used server-side only for verification)                                    |
+| `name`     | Optional label text (defaults to screen-reader-only "Verification")                    |
+
+reCAPTCHA v3 fields take three more optional keys:
+
+| Key         | Description                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| `threshold` | Minimum score (0.0–1.0) for verification to pass. Default `0.5`.                                    |
+| `action`    | The [action name](https://developers.google.com/recaptcha/docs/v3#actions) declared when minting the token and matched during verification. Default `'submit'`. |
+| `badge`     | `false` hides Google's floating badge (CSS is added automatically) and renders Google's required disclosure text where the widget would sit. Default `true`. |
 
 **How it works:**
 
 - The field's `render()` outputs a target div with data attributes and a hidden input (`oriel[_captcha_token]`), and enqueues the provider's SDK script
-- The JS explicitly renders the widget via the provider API, writing the token into the hidden input on completion
-- On form submission, `CaptchaStep` reads the token and verifies it against the provider's server-side API
+- The JS explicitly renders the widget via the provider API, writing the token into the hidden input on completion. reCAPTCHA v3 has no widget: its token is minted at submit time via `grecaptcha.execute()` (v3 tokens expire after ~2 minutes, so minting on render would go stale) on both the AJAX and native submit paths
+- On form submission, `CaptchaStep` reads the token and verifies it against the provider's server-side API. For v3 that means Google reports success **and** the score clears the field's `threshold` **and** the returned action matches the field's `action`
 - On failure, a field-level error ("Verification failed. Please try again.") displays inline near the widget
 - After a successful AJAX submission, the widget resets via the provider's `reset()` API
 - The captcha field is transient — it is not stored as post meta, not included in emails, and not run through field validation
@@ -89,7 +97,7 @@ use Oriel\Captcha\CaptchaProviderInterface;
 
 class HCaptchaProvider implements CaptchaProviderInterface
 {
-    public function verify(string $token, string $secret): bool
+    public function verify(string $token, string $secret, array $config = []): bool
     {
         $response = wp_remote_post('https://api.hcaptcha.com/siteverify', [
             'body' => ['secret' => $secret, 'response' => $token],
@@ -111,4 +119,6 @@ add_filter('oriel_captcha_providers', function (array $providers): array {
 });
 ```
 
-The JS side also needs a matching entry in the `captchaProviders` map in `oriel.js` for client-side rendering.
+`$config` is the captcha field's configuration array, for providers with per-form verification options (the built-in v3 provider reads `threshold` and `action` from it).
+
+The JS side also needs a matching entry in the `captchaProviders` map in `oriel.js`: widget-based providers implement `render`/`reset`, submit-time providers (like v3) implement `execute` instead.

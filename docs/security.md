@@ -53,7 +53,7 @@ affected, and it clears itself within 5 minutes.
 | `oriel_trusted_ip_header`            | Forwarding header to resolve the client IP from        | `null` (`ORIEL_TRUSTED_IP_HEADER` constant if defined)     |
 | `oriel_trusted_ip_environment`       | Hosting environment shorthand for the above            | `null` (`ORIEL_TRUSTED_IP_ENVIRONMENT` constant if defined) |
 | `oriel_client_ip`                    | Final resolved client IP                               | Resolved IP (see [Client IP resolution](#client-ip-resolution)) |
-| `oriel_captcha_providers`            | Map of provider slug → class name                      | `['recaptcha' => RecaptchaProvider::class, 'turnstile' => TurnstileProvider::class]` |
+| `oriel_captcha_providers`            | Map of provider slug → class name                      | `['recaptcha' => RecaptchaProvider::class, 'recaptcha_v3' => RecaptchaV3Provider::class, 'turnstile' => TurnstileProvider::class]` |
 
 #### Adding a custom security check
 

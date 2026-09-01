@@ -49,6 +49,8 @@ create_page compat-tghpmb-choices "Compat tghpmb (Choices)" '[oriel_form id="com
 create_page captcha-turnstile     "Captcha Turnstile"      '[oriel_form id="captcha_turnstile"]'
 create_page captcha-turnstile-fail "Captcha Turnstile Fail" '[oriel_form id="captcha_turnstile_fail"]'
 create_page captcha-recaptcha     "Captcha reCAPTCHA"      '[oriel_form id="captcha_recaptcha"]'
+create_page captcha-recaptcha-v3  "Captcha reCAPTCHA v3"   '[oriel_form id="captcha_recaptcha_v3"]'
+create_page captcha-recaptcha-v3-nobadge "Captcha reCAPTCHA v3 No Badge" '[oriel_form id="captcha_recaptcha_v3_nobadge"]'
 create_page redirect-form         "Redirect Form"          '[oriel_form id="redirect_form"]'
 create_page redirect-target       "Redirect Target"        'Redirect landed.'
 create_page delete-after          "Delete After"           '[oriel_form id="delete_after"]'

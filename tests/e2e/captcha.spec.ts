@@ -307,3 +307,148 @@ test.describe('captcha: recaptcha', () => {
     expect(message.HTML).not.toContain('_captcha_token');
   });
 });
+
+/*
+ * Google publishes no always-pass test keys for v3, so the verified happy
+ * path isn't reachable here (the score/threshold/action logic is unit-tested
+ * against a stubbed siteverify instead). The fixtures use the v2 test pair:
+ * the SDK loads, but grecaptcha.execute() rejects the key, the token stays
+ * empty, and CaptchaStep rejects — which exercises the full submit-time
+ * execute path and the server-side rejection on both surfaces.
+ */
+test.describe('captcha: recaptcha v3', () => {
+  test('renders widgetless: SDK keyed by sitekey, action data attr, badge untouched', async ({
+    page,
+  }) => {
+    await page.goto('/captcha-recaptcha-v3/');
+
+    const widget = page.locator('.oriel-captcha');
+    await expect(widget).toHaveAttribute(
+      'data-captcha-provider',
+      'recaptcha_v3',
+    );
+    await expect(widget).toHaveAttribute(
+      'data-captcha-sitekey',
+      '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI',
+    );
+    // The default action, rendered server-side.
+    await expect(widget).toHaveAttribute('data-captcha-action', 'submit');
+
+    // v3's SDK URL carries the sitekey instead of render=explicit.
+    await expect(
+      page.locator(
+        'script[src*="recaptcha/api.js"][src*="render=6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"]',
+      ),
+    ).toBeAttached();
+
+    // No render() call, but oriel.js still registers the form once the SDK
+    // is ready, and no widget iframe ever appears in the div.
+    await expect(widget).toHaveAttribute('data-captcha-rendered', 'true', {
+      timeout: WIDGET_TIMEOUT,
+    });
+    await expect(widget.locator('iframe')).not.toBeAttached();
+
+    // Badge visible by default: no disclosure text, no hiding CSS.
+    await expect(page.locator('.oriel-captcha__disclosure')).not.toBeAttached();
+    await expect(page.locator('#oriel-captcha-inline-css')).not.toBeAttached();
+  });
+
+  test('AJAX: unmintable token is rejected server-side with the captcha field error', async ({
+    page,
+  }) => {
+    const marker = uniqueMarker('captcha-v3');
+
+    await page.goto('/captcha-recaptcha-v3/');
+
+    // Wait for the SDK so the submit goes through the execute path (which
+    // rejects the v2 test key and leaves the token empty).
+    await expect(page.locator('.oriel-captcha')).toHaveAttribute(
+      'data-captcha-rendered',
+      'true',
+      { timeout: WIDGET_TIMEOUT },
+    );
+
+    await page.fill('input[name="oriel[name]"]', marker);
+    await page.fill('input[name="oriel[email]"]', 'captcha-v3@example.test');
+
+    const responsePromise = page.waitForResponse(
+      (res) =>
+        res.url().includes('/oriel/v1/submit') &&
+        res.request().method() === 'POST',
+    );
+    await page.click('form#oriel-form-captcha_recaptcha_v3 [type="submit"]');
+
+    const response = await responsePromise;
+    expect(response.status()).toBe(422);
+    const body = await response.json();
+    expect(body.success).toBe(false);
+    expect(body.errors.captcha).toBe(CAPTCHA_ERROR);
+
+    const form = page.locator('form#oriel-form-captcha_recaptcha_v3');
+    await expect(form.locator('[data-error-for="oriel_captcha"]')).toHaveText(
+      CAPTCHA_ERROR,
+    );
+
+    expect(findSubmissionMeta('_oriel_name', marker)).toBeNull();
+    expect(await searchMessages(marker)).toHaveLength(0);
+  });
+
+  test('hidden badge renders the disclosure text and the hiding CSS', async ({
+    page,
+  }) => {
+    await page.goto('/captcha-recaptcha-v3-nobadge/');
+
+    const widget = page.locator('.oriel-captcha');
+    await expect(widget).toHaveAttribute('data-captcha-action', 'contact');
+
+    // Google's required disclosure, with both policy links, inside the div
+    // the widget would have occupied.
+    const disclosure = widget.locator('.oriel-captcha__disclosure');
+    await expect(disclosure).toContainText(
+      'This site is protected by reCAPTCHA',
+    );
+    await expect(
+      disclosure.locator('a[href="https://policies.google.com/privacy"]'),
+    ).toBeAttached();
+    await expect(
+      disclosure.locator('a[href="https://policies.google.com/terms"]'),
+    ).toBeAttached();
+
+    // The badge-hiding CSS ships as inline style on the oriel-captcha handle.
+    const hidingCss = await page
+      .locator('#oriel-captcha-inline-css')
+      .textContent();
+    expect(hidingCss).toContain('.grecaptcha-badge');
+    expect(hidingCss).toContain('visibility:hidden');
+  });
+
+  test('non-AJAX: submit-time hook runs, empty token rejected with inline error', async ({
+    page,
+  }) => {
+    const marker = uniqueMarker('captcha-v3-native');
+
+    await page.goto('/captcha-recaptcha-v3-nobadge/');
+
+    // The native-submit hook is bound when the SDK reports ready.
+    await expect(page.locator('.oriel-captcha')).toHaveAttribute(
+      'data-captcha-rendered',
+      'true',
+      { timeout: WIDGET_TIMEOUT },
+    );
+
+    await page.fill('input[name="oriel[name]"]', marker);
+    await page.fill('input[name="oriel[email]"]', 'captcha-v3@example.test');
+    await page.click(
+      'form#oriel-form-captcha_recaptcha_v3_nobadge [type="submit"]',
+    );
+
+    // Full page round-trip: the redirect-back render carries the inline
+    // error next to the (widgetless) captcha field.
+    await expect(
+      page.locator('[data-error-for="oriel_captcha"]'),
+    ).toHaveText(CAPTCHA_ERROR, { timeout: WIDGET_TIMEOUT });
+
+    expect(findSubmissionMeta('_oriel_name', marker)).toBeNull();
+    expect(await searchMessages(marker)).toHaveLength(0);
+  });
+});

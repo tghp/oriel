@@ -10,6 +10,8 @@ $GLOBALS['__wp_filters'] = [];
 $GLOBALS['__wp_transients'] = [];
 $GLOBALS['__wp_current_user'] = 0;
 $GLOBALS['__wp_nocache_calls'] = 0;
+$GLOBALS['__wp_http_responses'] = [];
+$GLOBALS['__wp_http_requests'] = [];
 
 if (! defined('HOUR_IN_SECONDS')) {
     define('HOUR_IN_SECONDS', 3600);
@@ -26,6 +28,26 @@ function wp_stubs_reset(): void
     $GLOBALS['__wp_transients'] = [];
     $GLOBALS['__wp_current_user'] = 0;
     $GLOBALS['__wp_nocache_calls'] = 0;
+    $GLOBALS['__wp_http_responses'] = [];
+    $GLOBALS['__wp_http_requests'] = [];
+}
+
+/**
+ * Queue a response for the next wp_remote_post() call. Pass an array shaped
+ * like a WP HTTP response (['body' => '...']) or a WP_Error. With nothing
+ * queued, wp_remote_post() returns a WP_Error.
+ */
+function wp_stubs_queue_http_response($response): void
+{
+    $GLOBALS['__wp_http_responses'][] = $response;
+}
+
+/**
+ * Every request made through wp_remote_post(), as ['url' => ..., 'args' => ...].
+ */
+function wp_stubs_http_requests(): array
+{
+    return $GLOBALS['__wp_http_requests'];
 }
 
 /**
@@ -140,5 +162,38 @@ if (! function_exists('is_ssl')) {
     function is_ssl(): bool
     {
         return ! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    }
+}
+
+if (! class_exists('WP_Error')) {
+    class WP_Error
+    {
+    }
+}
+
+if (! function_exists('is_wp_error')) {
+    function is_wp_error($thing): bool
+    {
+        return $thing instanceof WP_Error;
+    }
+}
+
+if (! function_exists('wp_remote_post')) {
+    function wp_remote_post(string $url, array $args = [])
+    {
+        $GLOBALS['__wp_http_requests'][] = ['url' => $url, 'args' => $args];
+
+        return array_shift($GLOBALS['__wp_http_responses']) ?? new WP_Error();
+    }
+}
+
+if (! function_exists('wp_remote_retrieve_body')) {
+    function wp_remote_retrieve_body($response): string
+    {
+        if (! is_array($response)) {
+            return '';
+        }
+
+        return $response['body'] ?? '';
     }
 }

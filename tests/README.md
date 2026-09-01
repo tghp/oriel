@@ -77,6 +77,8 @@ subject `Oriel Test: {form_id}` so specs can filter in Mailpit.
 | `captcha_turnstile`      | `/captcha-turnstile/`      | Turnstile widget + server verification passing                                   |
 | `captcha_turnstile_fail` | `/captcha-turnstile-fail/` | Turnstile widget yields a token but server verification fails                    |
 | `captcha_recaptcha`      | `/captcha-recaptcha/`      | reCAPTCHA v2 widget + server verification passing                                |
+| `captcha_recaptcha_v3`   | `/captcha-recaptcha-v3/`   | reCAPTCHA v3 widgetless render, AJAX empty-token rejection                       |
+| `captcha_recaptcha_v3_nobadge` | `/captcha-recaptcha-v3-nobadge/` | v3 hidden badge (disclosure text + CSS), custom action, non-AJAX submit-time hook |
 | `redirect_form`          | `/redirect-form/`          | Non-AJAX submission redirecting to `/redirect-target/`                            |
 | `delete_after`           | `/delete-after/`           | `delete_after_processing` — submission post removed after hooks fire             |
 | `toggle`                 | `/toggle/`                 | Rendered with shortcode `hide="1"` args; toggle button expand/collapse           |
@@ -126,6 +128,7 @@ network access to the provider verification APIs:
 | `captcha_turnstile`      | Turnstile | `1x00000000000000000000AA`                  | `1x0000000000000000000000000000000AA`       | always pass  |
 | `captcha_turnstile_fail` | Turnstile | `1x00000000000000000000AA`                  | `2x0000000000000000000000000000000AA`       | server fails |
 | `captcha_recaptcha`      | reCAPTCHA | `6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI`  | `6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe`  | always pass  |
+| `captcha_recaptcha_v3*`  | reCAPTCHA | v2 test pair (above)                        | v2 test pair (above)                        | execute() rejects the v2 key, so the token stays empty and the server rejects — Google has no always-pass v3 keys, so the v3 happy path is unit-tested against a stubbed siteverify instead |
 
 ## State hygiene
 

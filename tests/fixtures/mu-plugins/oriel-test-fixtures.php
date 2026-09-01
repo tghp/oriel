@@ -298,6 +298,53 @@ add_filter('oriel_forms', function (array $forms): array {
         ],
     ];
 
+    // reCAPTCHA v3 has no official always-pass test keys. The v2 test pair
+    // loads the SDK fine but grecaptcha.execute() rejects it, so the token
+    // stays empty and CaptchaStep rejects — the deterministic fail path.
+    $forms['captcha_recaptcha_v3'] = [
+        'title'   => 'Captcha reCAPTCHA v3',
+        'options' => [
+            'ajax'         => true,
+            'confirmation' => 'Thanks — your captcha_recaptcha_v3 submission was received.',
+            'email'        => ['email' => 'captcha_recaptcha_v3@example.test', 'title' => 'Oriel Test: captcha_recaptcha_v3'],
+        ],
+        'fields' => [
+            ['id' => 'name',  'name' => 'Name',  'type' => 'text',  'required' => true, 'email' => true],
+            ['id' => 'email', 'name' => 'Email', 'type' => 'email', 'required' => true, 'email' => true],
+            [
+                'id'       => 'captcha',
+                'type'     => 'captcha',
+                'provider' => 'recaptcha_v3',
+                'sitekey'  => '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI',
+                'secret'   => '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe',
+            ],
+        ],
+    ];
+
+    // Badge hidden (disclosure text renders instead), non-AJAX to exercise
+    // the submit-time token hook on the native submit path.
+    $forms['captcha_recaptcha_v3_nobadge'] = [
+        'title'   => 'Captcha reCAPTCHA v3 (No Badge)',
+        'options' => [
+            'ajax'         => false,
+            'confirmation' => 'Thanks — your captcha_recaptcha_v3_nobadge submission was received.',
+            'email'        => ['email' => 'captcha_recaptcha_v3_nobadge@example.test', 'title' => 'Oriel Test: captcha_recaptcha_v3_nobadge'],
+        ],
+        'fields' => [
+            ['id' => 'name',  'name' => 'Name',  'type' => 'text',  'required' => true, 'email' => true],
+            ['id' => 'email', 'name' => 'Email', 'type' => 'email', 'required' => true, 'email' => true],
+            [
+                'id'       => 'captcha',
+                'type'     => 'captcha',
+                'provider' => 'recaptcha_v3',
+                'badge'    => false,
+                'action'   => 'contact',
+                'sitekey'  => '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI',
+                'secret'   => '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe',
+            ],
+        ],
+    ];
+
     $forms['redirect_form'] = [
         'title'   => 'Redirect Form',
         'options' => [

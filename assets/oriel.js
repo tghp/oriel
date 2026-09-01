@@ -6,6 +6,10 @@
    *
    * Each provider defines how to check readiness, render a widget, and reset it.
    * Adding a new provider (e.g. hCaptcha) is a single entry here.
+   *
+   * A provider with `execute` instead of `render` has no widget: its token is
+   * minted at submit time (v3 tokens expire after ~2 minutes, so minting on
+   * render would go stale).
    */
   const captchaProviders = {
     recaptcha: {
@@ -20,6 +24,30 @@
       },
       reset(widgetId) {
         grecaptcha.reset(widgetId);
+      },
+    },
+    recaptcha_v3: {
+      isReady() {
+        return (
+          typeof grecaptcha !== 'undefined' &&
+          typeof grecaptcha.execute === 'function'
+        );
+      },
+      execute(sitekey, action) {
+        return new Promise(function (resolve, reject) {
+          grecaptcha.ready(function () {
+            // A misconfigured key makes execute() throw synchronously; the
+            // promise must still settle or the form hangs mid-submit.
+            try {
+              grecaptcha.execute(sitekey, { action }).then(resolve, reject);
+            } catch (err) {
+              reject(err);
+            }
+          });
+        });
+      },
+      reset() {
+        // Nothing to reset — tokens are single-use and minted per submit.
       },
     },
     turnstile: {
@@ -65,18 +93,65 @@
         ? form.querySelector('input[name="oriel[_captcha_token]"]')
         : null;
 
-      const widgetId = config.render(widget, sitekey, function (token) {
-        if (tokenInput) {
-          tokenInput.value = token;
-        }
-      });
+      let widgetId = null;
+
+      if (config.render) {
+        widgetId = config.render(widget, sitekey, function (token) {
+          if (tokenInput) {
+            tokenInput.value = token;
+          }
+        });
+      }
 
       widget.dataset.captchaRendered = 'true';
 
       if (form) {
-        captchaWidgets.set(form, { provider, widgetId });
+        captchaWidgets.set(form, {
+          provider,
+          widgetId,
+          sitekey,
+          action: widget.dataset.captchaAction || 'submit',
+        });
+
+        // Submit-time providers on non-AJAX forms need their own hook to mint
+        // the token; AJAX forms mint theirs inside handleAjaxSubmit.
+        if (config.execute && !form.hasAttribute('data-oriel-ajax')) {
+          form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            executeCaptcha(form).then(function () {
+              // Native submit — doesn't re-fire this listener.
+              form.submit();
+            });
+          });
+        }
       }
     }
+  }
+
+  /**
+   * Mint a submit-time captcha token for a form and write it into the hidden
+   * input. Resolves immediately for widget-based providers; never rejects —
+   * on failure the token stays empty and the server rejects the submission
+   * with the field's inline error.
+   */
+  function executeCaptcha(form) {
+    const info = captchaWidgets.get(form);
+    const config = info && captchaProviders[info.provider];
+
+    if (!config || !config.execute) {
+      return Promise.resolve();
+    }
+
+    const tokenInput = form.querySelector('input[name="oriel[_captcha_token]"]');
+
+    return config
+      .execute(info.sitekey, info.action)
+      .then(function (token) {
+        if (tokenInput) {
+          tokenInput.value = token;
+        }
+      })
+      .catch(function () {});
   }
 
   /**
@@ -265,11 +340,16 @@
       submitBtn.disabled = true;
     }
 
-    fetch(ajaxUrl, {
-      method: 'POST',
-      body: new FormData(form),
-      credentials: 'same-origin',
-    })
+    // The captcha token (for submit-time providers) must land in the hidden
+    // input before the FormData snapshot is taken.
+    executeCaptcha(form)
+      .then(() =>
+        fetch(ajaxUrl, {
+          method: 'POST',
+          body: new FormData(form),
+          credentials: 'same-origin',
+        })
+      )
       .then((response) => {
         return response.json().then((data) => {
           return { status: response.status, body: data };

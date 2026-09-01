@@ -6,7 +6,7 @@ class RecaptchaProvider implements CaptchaProviderInterface
 {
     private const VERIFY_URL = 'https://www.google.com/recaptcha/api/siteverify';
 
-    public function verify(string $token, string $secret): bool
+    public function verify(string $token, string $secret, array $config = []): bool
     {
         $response = wp_remote_post(self::VERIFY_URL, [
             'body' => [

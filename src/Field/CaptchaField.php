@@ -4,10 +4,17 @@ namespace Oriel\Field;
 
 class CaptchaField extends AbstractField
 {
-    private const SDK_URLS = [
-        'recaptcha' => 'https://www.google.com/recaptcha/api.js?onload=orielCaptchaReady&render=explicit',
-        'turnstile' => 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=orielCaptchaReady&render=explicit',
-    ];
+    /**
+     * Google's required disclosure when the reCAPTCHA badge is hidden:
+     * https://developers.google.com/recaptcha/docs/faq
+     */
+    private const V3_DISCLOSURE =
+        'This site is protected by reCAPTCHA and the Google '
+        . '<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> and '
+        . '<a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a> apply.';
+
+    /** Whether the badge-hiding CSS has been queued this request. */
+    private static bool $badgeCssAdded = false;
 
     protected function getType(): string
     {
@@ -69,7 +76,18 @@ class CaptchaField extends AbstractField
             return '';
         }
 
-        $this->enqueueProviderScript($provider);
+        $this->enqueueProviderScript($provider, $sitekey);
+
+        $isV3 = $provider === 'recaptcha_v3';
+
+        // v3 injects a fixed badge instead of rendering a widget. Hiding it
+        // (`'badge' => false`) is allowed only alongside Google's disclosure
+        // text, which then renders where the widget would have been.
+        $showBadge = !$isV3 || !isset($field['badge']) || $field['badge'];
+
+        if (!$showBadge) {
+            $this->addBadgeHidingCss();
+        }
 
         // oriel.js targets .oriel-captcha, so the filtered class is appended
         // rather than replacing it.
@@ -83,15 +101,27 @@ class CaptchaField extends AbstractField
         $html = '<div class="' . esc_attr($class) . '"';
         $html .= ' data-captcha-provider="' . esc_attr($provider) . '"';
         $html .= ' data-captcha-sitekey="' . esc_attr($sitekey) . '"';
-        $html .= '></div>';
+
+        if ($isV3) {
+            $action = $field['action'] ?? \Oriel\Captcha\RecaptchaV3Provider::DEFAULT_ACTION;
+            $html .= ' data-captcha-action="' . esc_attr($action) . '"';
+        }
+
+        $html .= '>';
+
+        if (!$showBadge) {
+            $html .= '<p class="oriel-captcha__disclosure">' . self::V3_DISCLOSURE . '</p>';
+        }
+
+        $html .= '</div>';
         $html .= '<input type="hidden" name="oriel[_captcha_token]" value="" />';
 
         return $html;
     }
 
-    private function enqueueProviderScript(string $provider): void
+    private function enqueueProviderScript(string $provider, string $sitekey): void
     {
-        $url = self::SDK_URLS[$provider] ?? null;
+        $url = $this->getSdkUrl($provider, $sitekey);
 
         if (!$url) {
             return;
@@ -100,5 +130,40 @@ class CaptchaField extends AbstractField
         $handle = 'oriel-captcha-' . $provider;
 
         wp_enqueue_script($handle, $url, ['oriel'], null, true);
+    }
+
+    /**
+     * The provider SDK URL. v2-style providers render explicitly via the
+     * onload callback; v3's script wants the sitekey in the URL itself.
+     */
+    private function getSdkUrl(string $provider, string $sitekey): ?string
+    {
+        switch ($provider) {
+            case 'recaptcha':
+                return 'https://www.google.com/recaptcha/api.js?onload=orielCaptchaReady&render=explicit';
+            case 'recaptcha_v3':
+                return 'https://www.google.com/recaptcha/api.js?onload=orielCaptchaReady&render=' . rawurlencode($sitekey);
+            case 'turnstile':
+                return 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=orielCaptchaReady&render=explicit';
+        }
+
+        return null;
+    }
+
+    /**
+     * Hide the v3 badge. Attached as inline CSS on its own src-less handle
+     * since the plugin ships no frontend stylesheet; once per request.
+     */
+    private function addBadgeHidingCss(): void
+    {
+        if (self::$badgeCssAdded) {
+            return;
+        }
+
+        self::$badgeCssAdded = true;
+
+        wp_register_style('oriel-captcha', false, [], ORIEL_VERSION);
+        wp_enqueue_style('oriel-captcha');
+        wp_add_inline_style('oriel-captcha', '.grecaptcha-badge{visibility:hidden;}');
     }
 }

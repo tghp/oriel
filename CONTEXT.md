@@ -46,7 +46,7 @@ The human-readable rendering of a stored value, produced by the field type that 
 _Avoid_: formatted value, label (a label is the field's `name`)
 
 **Captcha provider**:
-A verification backend (reCAPTCHA, Turnstile) that the captcha field delegates server-side token verification to. Registered under a provider slug.
+A verification backend (reCAPTCHA v2, reCAPTCHA v3, Turnstile) that the captcha field delegates server-side token verification to. Registered under a provider slug — reCAPTCHA v2 and v3 are separate providers, not a version flag (ADR-0011).
 
 ### Processing
 

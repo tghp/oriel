@@ -4,13 +4,15 @@ namespace Oriel\Processing;
 
 use Oriel\Captcha\CaptchaProviderInterface;
 use Oriel\Captcha\RecaptchaProvider;
+use Oriel\Captcha\RecaptchaV3Provider;
 use Oriel\Captcha\TurnstileProvider;
 
 class CaptchaStep implements StepInterface
 {
     private const PROVIDERS = [
-        'recaptcha' => RecaptchaProvider::class,
-        'turnstile' => TurnstileProvider::class,
+        'recaptcha'    => RecaptchaProvider::class,
+        'recaptcha_v3' => RecaptchaV3Provider::class,
+        'turnstile'    => TurnstileProvider::class,
     ];
 
     public function process(ProcessingContext $context): ProcessingContext
@@ -48,7 +50,7 @@ class CaptchaStep implements StepInterface
             return $context;
         }
 
-        if (!$providerInstance->verify($token, $secret)) {
+        if (!$providerInstance->verify($token, $secret, $captchaField)) {
             $context->errors[$fieldId] = 'Verification failed. Please try again.';
             $context->shouldHalt = true;
         }

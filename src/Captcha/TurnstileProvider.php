@@ -6,7 +6,7 @@ class TurnstileProvider implements CaptchaProviderInterface
 {
     private const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
-    public function verify(string $token, string $secret): bool
+    public function verify(string $token, string $secret, array $config = []): bool
     {
         $response = wp_remote_post(self::VERIFY_URL, [
             'body' => [
