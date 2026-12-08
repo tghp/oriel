@@ -25,6 +25,7 @@ When `'ajax' => true` is set in form options, the form submits via `fetch()` to 
 - Validation errors display inline next to their fields
 - Success shows the confirmation message and resets the form
 - If `redirect` is set, the browser navigates after success
+- Every success dispatches an `oriel:success` DOM event on the form, bubbling, with `detail.formId` (before navigating, on the redirect path). See [JavaScript events](hooks.md#javascript-events)
 - Security fields (honeypot, timing token, nonce) are included automatically via `FormData`
 - The timing token is regenerated after each successful submission
 

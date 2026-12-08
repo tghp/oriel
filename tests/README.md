@@ -80,10 +80,11 @@ subject `Oriel Test: {form_id}` so specs can filter in Mailpit.
 | `captcha_recaptcha_v3`   | `/captcha-recaptcha-v3/`   | reCAPTCHA v3 widgetless render, AJAX empty-token rejection                       |
 | `captcha_recaptcha_v3_nobadge` | `/captcha-recaptcha-v3-nobadge/` | v3 hidden badge (disclosure text + CSS), custom action, non-AJAX submit-time hook |
 | `redirect_form`          | `/redirect-form/`          | Non-AJAX submission redirecting to `/redirect-target/`                            |
+| `redirect_form_ajax`     | `/redirect-form-ajax/`     | AJAX submission whose success response redirects to `/redirect-target/`           |
 | `delete_after`           | `/delete-after/`           | `delete_after_processing` — submission post removed after hooks fire             |
 | `toggle`                 | `/toggle/`                 | Rendered with shortcode `hide="1"` args; toggle button expand/collapse           |
 
-`/redirect-target/` is a plain page that `redirect_form` lands on after success.
+`/redirect-target/` is a plain page that `redirect_form` and `redirect_form_ajax` land on after success.
 
 `/two-forms/` breaks the one-form-per-page rule on purpose: it holds both
 `kitchen_sink` and `security_min`, whose field IDs are disjoint, so a duplicate

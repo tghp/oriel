@@ -361,6 +361,7 @@
         if (body.success) {
           // Redirect if requested.
           if (body.redirect) {
+            dispatchSuccess(form);
             window.location.href = body.redirect;
             return;
           }
@@ -374,6 +375,8 @@
           syncHasValue(form);
           regenerateTimingToken(form);
           resetCaptchaWidget(form);
+
+          dispatchSuccess(form);
         } else if (body.errors) {
           // Validation errors — show per-field errors.
           showFieldErrors(form, body.errors);
@@ -410,6 +413,23 @@
           wrapper.scrollIntoView({ behavior: 'smooth' });
         }
       });
+  }
+
+  /**
+   * Announce a successful AJAX submission: `oriel:success` on the <form>,
+   * bubbling, with `detail.formId`. A public contract (docs/hooks.md),
+   * so sites can track conversions without reaching into this file.
+   *
+   * dispatchEvent reports a listener's exception rather than rethrowing it,
+   * so a broken listener can't turn a success into the catch-all error banner.
+   */
+  function dispatchSuccess(form) {
+    form.dispatchEvent(
+      new CustomEvent('oriel:success', {
+        bubbles: true,
+        detail: { formId: form.dataset.orielForm },
+      })
+    );
   }
 
   /**

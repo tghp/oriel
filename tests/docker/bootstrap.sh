@@ -52,6 +52,7 @@ create_page captcha-recaptcha     "Captcha reCAPTCHA"      '[oriel_form id="capt
 create_page captcha-recaptcha-v3  "Captcha reCAPTCHA v3"   '[oriel_form id="captcha_recaptcha_v3"]'
 create_page captcha-recaptcha-v3-nobadge "Captcha reCAPTCHA v3 No Badge" '[oriel_form id="captcha_recaptcha_v3_nobadge"]'
 create_page redirect-form         "Redirect Form"          '[oriel_form id="redirect_form"]'
+create_page redirect-form-ajax    "Redirect Form (AJAX)"   '[oriel_form id="redirect_form_ajax"]'
 create_page redirect-target       "Redirect Target"        'Redirect landed.'
 create_page delete-after          "Delete After"           '[oriel_form id="delete_after"]'
 create_page toggle                "Toggle"                 '[oriel_form id="toggle" hide="1" hide_button_label="Show form"]'

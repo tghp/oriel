@@ -1,5 +1,7 @@
 ## Hooks
 
+The PHP hooks below are filters and actions. Oriel also dispatches one DOM event from `oriel.js`; see [JavaScript events](#javascript-events).
+
 All hooks pass `$formId` and/or `$config` (the form configuration array) unless noted otherwise. Filters must return the filtered value.
 
 ### Registration
@@ -146,3 +148,23 @@ A field's inline error marks three elements, and both surfaces apply the same to
 | `oriel_email_to`      | filter | `string` | `$to, $formId, $postId`      | Recipient email address |
 | `oriel_email_subject` | filter | `string` | `$subject, $formId, $postId` | Email subject line      |
 | `oriel_email_content` | filter | `string` | `$html, $formId, $postId`    | Email HTML body         |
+
+### JavaScript events
+
+| Event           | Dispatched on | Bubbles | `detail`             | Description |
+| --------------- | ------------- | ------- | -------------------- | ----------- |
+| `oriel:success` | the `<form>`  | yes     | `{ formId: string }` | A successful AJAX submission. Fires once per submission: after the success message is shown and the form reset, or, when the form has a `redirect`, just before the browser navigates. |
+
+`oriel:success` is AJAX-only. A non-AJAX form submits with a full page load, so there is no page left to dispatch on; use the `oriel_after_process` actions for those. It does not fire on validation errors, security rejections or network failures.
+
+Because it bubbles, one listener on `document` or on any ancestor of the form can track every Oriel form on the page. Use `detail.formId` to tell them apart:
+
+```js
+document.addEventListener('oriel:success', (e) => {
+  if (e.detail.formId === 'newsletter') {
+    window.dataLayer?.push({ event: 'newsletter_signup' });
+  }
+});
+```
+
+On the redirect path, keep the listener synchronous: the page starts navigating as soon as it returns.

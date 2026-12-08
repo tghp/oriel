@@ -10,5 +10,5 @@ Developer-first WordPress form plugin. Define forms entirely in code — no admi
 - [Submissions](docs/submissions.md) — submission storage, AJAX submissions, and the REST API
 - [Validation](docs/validation.md) — the validate step and custom validation filters
 - [Security](docs/security.md) — layered security checks, hooks, and client IP resolution
-- [Hooks](docs/hooks.md) — full reference of registration, rendering, security, processing, and email hooks
+- [Hooks](docs/hooks.md) — full reference of registration, rendering, security, processing, and email hooks, plus the `oriel:success` JS event
 - [Compat Mode](docs/compat-mode.md) — emulate other plugins' HTML output (e.g. Meta Box `rwmb-*`)

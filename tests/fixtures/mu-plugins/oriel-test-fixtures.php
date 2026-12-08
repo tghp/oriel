@@ -357,6 +357,18 @@ add_filter('oriel_forms', function (array $forms): array {
         ],
     ];
 
+    $forms['redirect_form_ajax'] = [
+        'title'   => 'Redirect Form (AJAX)',
+        'options' => [
+            'ajax'     => true,
+            'redirect' => '/redirect-target/',
+            'email'    => ['email' => 'redirect_form_ajax@example.test', 'title' => 'Oriel Test: redirect_form_ajax'],
+        ],
+        'fields' => [
+            ['id' => 'marker', 'name' => 'Marker', 'type' => 'text', 'required' => true, 'email' => true],
+        ],
+    ];
+
     $forms['delete_after'] = [
         'title'   => 'Delete After',
         'options' => [
